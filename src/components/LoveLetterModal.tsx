@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  Download,
   Heart,
   Image as ImageIcon,
   MessageCircleHeart,
@@ -12,7 +11,11 @@ import {
   X,
 } from 'lucide-react';
 import { DedicationConfig } from '../data/dedication';
-import { GeneratedPoster, generateEnvelopePoster } from '../utils/posterGenerator';
+import {
+  buildPosterShareUrl,
+  GeneratedPoster,
+  generateEnvelopePoster,
+} from '../utils/posterGenerator';
 
 interface LoveLetterModalProps {
   open: boolean;
@@ -48,10 +51,20 @@ export const LoveLetterModal: React.FC<LoveLetterModalProps> = ({
   const [isGenerating, setIsGenerating] = useState(false);
   const [shareHint, setShareHint] = useState<string | null>(null);
 
-  const shareText = useMemo(() => {
+  const posterUrl = useMemo(
+    () =>
+      buildPosterShareUrl({
+        h: heartsGiven,
+        c: selectedChip,
+        t: herThoughts,
+      }),
+    [heartsGiven, selectedChip, herThoughts]
+  );
+
+  const whatsappText = useMemo(() => {
     const heartLine =
       heartsGiven > 0
-        ? `I tapped ${heartsGiven} ${heartsGiven === 1 ? 'heartbeat' : 'heartbeats'} into the sky while listening to "${config.songTitle}" ♥`
+        ? `I left ${heartsGiven} ${heartsGiven === 1 ? 'heartbeat' : 'heartbeats'} in the sky while listening to "${config.songTitle}" ♥`
         : `I just finished listening to "${config.songTitle}" ♥`;
 
     const feelingLines: string[] = [];
@@ -59,8 +72,8 @@ export const LoveLetterModal: React.FC<LoveLetterModalProps> = ({
     if (herThoughts.trim()) feelingLines.push(`"${herThoughts.trim()}"`);
 
     const body = feelingLines.length > 0 ? `\n\n${feelingLines.join('\n')}` : '';
-    return `${heartLine}${body}\n\n— Your ${config.herName} (En Uyire)`;
-  }, [config.herName, config.songTitle, heartsGiven, herThoughts, selectedChip]);
+    return `${heartLine}${body}\n\nOpen my Envelope Poster ♥:\n${posterUrl}\n\n— Your ${config.herName} (En Uyire)`;
+  }, [config.herName, config.songTitle, heartsGiven, herThoughts, posterUrl, selectedChip]);
 
   const handleSendHeartbeat = () => {
     if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
@@ -107,12 +120,22 @@ export const LoveLetterModal: React.FC<LoveLetterModalProps> = ({
     document.body.removeChild(link);
   };
 
-  const handleSharePoster = async () => {
+  const handleSendWhatsApp = () => {
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      navigator.vibrate?.([18, 38, 24]);
+    }
+    const cleanPhone = config.whatsappNumber.replace(/\D/g, '');
+    const target = cleanPhone ? `https://wa.me/${cleanPhone}` : 'https://wa.me/';
+    const url = `${target}?text=${encodeURIComponent(whatsappText)}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleShareOrSavePosterImage = async () => {
     if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
       navigator.vibrate?.([16, 36, 22]);
     }
     setShareHint(null);
-    const created = await buildPoster();
+    const created = poster ?? (await buildPoster());
 
     const canShareFile =
       typeof navigator !== 'undefined' &&
@@ -125,29 +148,17 @@ export const LoveLetterModal: React.FC<LoveLetterModalProps> = ({
         await navigator.share({
           files: [created.file],
           title: `${config.songTitle} — From ${config.herName}`,
-          text: shareText,
+          text: whatsappText,
         });
-        setShareHint('Envelope poster shared ♥');
+        setShareHint('Envelope poster image shared ♥');
         return;
       } catch {
-        // If user cancelled or share sheet rejected file, fall back gracefully below
+        // Fallback to download below
       }
     }
 
-    // Fallback: download poster PNG and prompt to attach on WhatsApp
     triggerDownload(created.dataUrl);
-    await navigator.clipboard?.writeText(shareText).catch(() => {});
-    setShareHint('Envelope poster saved! Tap "Open WhatsApp" below & attach the image ♥');
-  };
-
-  const handleOpenWhatsApp = () => {
-    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-      navigator.vibrate?.(16);
-    }
-    const cleanPhone = config.whatsappNumber.replace(/\D/g, '');
-    const target = cleanPhone ? `https://wa.me/${cleanPhone}` : 'https://wa.me/';
-    const url = `${target}?text=${encodeURIComponent(shareText)}`;
-    window.open(url, '_blank', 'noopener,noreferrer');
+    setShareHint('Envelope poster PNG saved to your device ♥');
   };
 
   const displayMiniHearts = Math.min(heartsGiven, 12);
@@ -388,14 +399,14 @@ export const LoveLetterModal: React.FC<LoveLetterModalProps> = ({
               </div>
             )}
 
-            {/* Send Envelope Poster Image & Thoughts to Your WhatsApp */}
+            {/* Send Envelope Poster Link & Thoughts Directly to Your WhatsApp */}
             <div className="mt-7 rounded-2xl border border-[#f7d794]/35 bg-gradient-to-b from-[#281636]/90 to-[#180e24]/95 p-4.5 shadow-xl sm:p-5">
               <div className="flex items-center gap-2 text-xs font-semibold tracking-wide text-[#f7d794]">
                 <MessageCircleHeart className="h-4 w-4 text-[#f4a9ba]" />
-                <span>Seal your reply as an Envelope Poster</span>
+                <span>Send your hearts & Envelope Poster to me</span>
               </div>
               <p className="mt-1 text-[11.5px] text-[#f5efe6]/64">
-                Pick a feeling or write what’s in your heart—we’ll turn it into a keepsake envelope image to share with me on WhatsApp.
+                Pick a feeling or type whatever is in your heart—your message & custom Envelope Poster link go straight to my WhatsApp.
               </p>
 
               {/* Quick romantic reply pills */}
@@ -433,7 +444,7 @@ export const LoveLetterModal: React.FC<LoveLetterModalProps> = ({
                 className="mt-3 w-full resize-none rounded-xl border border-[#f4a9ba]/28 bg-[#0d0814]/80 px-3.5 py-2.5 text-base text-[#f5efe6] placeholder-[#f5efe6]/35 outline-none focus:border-[#f7d794]/70 sm:text-sm"
               />
 
-              {/* Generated Envelope Poster Preview */}
+              {/* Generated Envelope Poster Preview (if previewed/shared as image) */}
               {poster && (
                 <motion.div
                   initial={{ opacity: 0, scale: 0.96 }}
@@ -458,44 +469,27 @@ export const LoveLetterModal: React.FC<LoveLetterModalProps> = ({
                 </p>
               )}
 
-              {/* Primary CTA: Share Envelope Poster Image */}
+              {/* BIG Primary WhatsApp CTA Button */}
               <motion.button
                 type="button"
                 whileTap={{ scale: 0.96 }}
-                disabled={isGenerating}
-                onClick={handleSharePoster}
-                className="mt-3.5 flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#f4a9ba] via-[#f7d794] to-[#e89bb0] px-5 text-xs font-semibold tracking-wide text-[#170e1d] shadow-[0_0_28px_rgba(244,169,186,0.42)] transition hover:brightness-105 disabled:opacity-60"
+                onClick={handleSendWhatsApp}
+                className="mt-4 flex h-14 w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-[#f4a9ba] via-[#f7d794] to-[#e89bb0] px-5 text-[15px] font-semibold tracking-wide text-[#170e1d] shadow-[0_8px_34px_rgba(244,169,186,0.48)] transition hover:brightness-105"
               >
-                <Share2 className="h-4 w-4" />
-                <span>
-                  {isGenerating
-                    ? 'Creating Your Envelope Poster…'
-                    : 'Share Envelope Poster to WhatsApp ♥'}
-                </span>
+                <Send className="h-4.5 w-4.5" />
+                <span>Send WhatsApp ♥</span>
               </motion.button>
 
-              {/* Secondary Actions: Direct WhatsApp + Save Image + Replay */}
-              <div className="mt-3 grid grid-cols-3 gap-2">
+              {/* Secondary Actions: Share / Save Poster Image + Replay */}
+              <div className="mt-3 grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
-                  onClick={handleOpenWhatsApp}
-                  className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#f4a9ba]/30 bg-[#f4a9ba]/12 px-2.5 text-[11.5px] font-medium text-[#fce3ec] transition hover:bg-[#f4a9ba]/22 active:scale-95"
+                  disabled={isGenerating}
+                  onClick={handleShareOrSavePosterImage}
+                  className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#f4a9ba]/30 bg-[#f4a9ba]/12 px-3 text-xs font-medium text-[#fce3ec] transition hover:bg-[#f4a9ba]/22 active:scale-95 disabled:opacity-60"
                 >
-                  <Send className="h-3.5 w-3.5" />
-                  <span>WhatsApp</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const created = poster ?? (await buildPoster());
-                    triggerDownload(created.dataUrl);
-                    setShareHint('Envelope poster downloaded ♥');
-                  }}
-                  className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/14 bg-white/[0.05] px-2.5 text-[11.5px] font-medium text-[#f5efe6]/85 transition hover:border-[#f4a9ba]/40 hover:text-[#f9d8e0] active:scale-95"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  <span>Save Poster</span>
+                  <Share2 className="h-3.5 w-3.5" />
+                  <span>{isGenerating ? 'Creating…' : 'Share / Save Poster'}</span>
                 </button>
 
                 <button
@@ -504,10 +498,10 @@ export const LoveLetterModal: React.FC<LoveLetterModalProps> = ({
                     onClose();
                     onReplay();
                   }}
-                  className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/14 bg-white/[0.05] px-2.5 text-[11.5px] font-medium text-[#f5efe6]/85 transition hover:border-[#f4a9ba]/40 hover:text-[#f9d8e0] active:scale-95"
+                  className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/14 bg-white/[0.05] px-3 text-xs font-medium text-[#f5efe6]/85 transition hover:border-[#f4a9ba]/40 hover:text-[#f9d8e0] active:scale-95"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
-                  <span>Replay</span>
+                  <span>Replay Song</span>
                 </button>
               </div>
             </div>

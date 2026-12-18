@@ -1,3 +1,45 @@
+export interface SharedPosterPayload {
+  h: number; // heartsGiven
+  c: string; // feelingChip
+  t: string; // thoughts
+}
+
+export function encodePosterPayload(payload: SharedPosterPayload): string {
+  const json = JSON.stringify(payload);
+  const bytes = new TextEncoder().encode(json);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+export function decodePosterPayload(encoded: string): SharedPosterPayload | null {
+  try {
+    const padded = encoded.replace(/-/g, '+').replace(/_/g, '/');
+    const binary = atob(padded);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    const json = new TextDecoder().decode(bytes);
+    const parsed = JSON.parse(json) as Partial<SharedPosterPayload>;
+    return {
+      h: typeof parsed.h === 'number' && Number.isFinite(parsed.h) ? parsed.h : 0,
+      c: typeof parsed.c === 'string' ? parsed.c : '',
+      t: typeof parsed.t === 'string' ? parsed.t : '',
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function buildPosterShareUrl(payload: SharedPosterPayload): string {
+  const url = new URL(window.location.origin + window.location.pathname);
+  url.searchParams.set('poster', encodePosterPayload(payload));
+  return url.toString();
+}
+
 export interface EnvelopePosterParams {
   herName: string;
   yourName: string;

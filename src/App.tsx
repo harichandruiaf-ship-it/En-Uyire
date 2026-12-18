@@ -10,6 +10,8 @@ import { StarlightCanvas } from './components/StarlightCanvas';
 import { SealedEnvelope } from './components/SealedEnvelope';
 import { getActForTime, LyricStage } from './components/LyricStage';
 import { LoveLetterModal } from './components/LoveLetterModal';
+import { PosterView } from './components/PosterView';
+import { decodePosterPayload, SharedPosterPayload } from './utils/posterGenerator';
 
 function loadInitialConfig(): DedicationConfig {
   const merged = { ...DEFAULT_DEDICATION };
@@ -25,8 +27,22 @@ function loadInitialConfig(): DedicationConfig {
   return merged;
 }
 
+function loadSharedPoster(): SharedPosterPayload | null {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const raw = params.get('poster');
+    if (!raw) return null;
+    return decodePosterPayload(raw);
+  } catch {
+    return null;
+  }
+}
+
 export function App() {
   const [config] = useState<DedicationConfig>(loadInitialConfig);
+  const [sharedPoster, setSharedPoster] = useState<SharedPosterPayload | null>(
+    loadSharedPoster
+  );
   const [unsealed, setUnsealed] = useState(false);
   const [langMode, setLangMode] = useState<LyricLanguageMode>('both');
   const [letterOpen, setLetterOpen] = useState(false);
@@ -71,6 +87,17 @@ export function App() {
     setHeartsGiven((c) => c + 1);
   }, []);
 
+  const handleOpenExperienceFromPoster = () => {
+    setSharedPoster(null);
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('poster');
+      window.history.replaceState({}, '', url.toString());
+    } catch {
+      // Ignore history errors
+    }
+  };
+
   return (
     <div className="relative min-h-dvh w-full overflow-x-hidden bg-[#0b0713] text-[#f5efe6]">
       <StarlightCanvas
@@ -80,47 +107,56 @@ export function App() {
         heartBurstSignal={heartBurstSignal}
       />
 
-      <AnimatePresence mode="wait">
-        {!unsealed ? (
-          <SealedEnvelope
-            key="envelope"
-            config={config}
-            isAudioReady={isLoaded}
-            onUnseal={handleUnseal}
-          />
-        ) : (
-          <LyricStage
-            key="stage"
-            config={config}
-            currentTime={currentTime}
-            duration={duration}
-            isPlaying={isPlaying}
-            hasEnded={hasEnded}
-            heartsGiven={heartsGiven}
-            langMode={langMode}
-            energyRef={energyRef}
-            onLangModeChange={setLangMode}
-            onTogglePlay={togglePlay}
-            onSeek={seek}
-            onOpenLetter={() => setLetterOpen(true)}
-            onHeartBurst={handleHeartBurst}
-            onHeartGiven={handleHeartGiven}
-          />
-        )}
-      </AnimatePresence>
+      {sharedPoster ? (
+        <PosterView
+          config={config}
+          payload={sharedPoster}
+          onOpenExperience={handleOpenExperienceFromPoster}
+        />
+      ) : (
+        <>
+          <AnimatePresence mode="wait">
+            {!unsealed ? (
+              <SealedEnvelope
+                key="envelope"
+                config={config}
+                isAudioReady={isLoaded}
+                onUnseal={handleUnseal}
+              />
+            ) : (
+              <LyricStage
+                key="stage"
+                config={config}
+                currentTime={currentTime}
+                duration={duration}
+                isPlaying={isPlaying}
+                hasEnded={hasEnded}
+                heartsGiven={heartsGiven}
+                langMode={langMode}
+                energyRef={energyRef}
+                onLangModeChange={setLangMode}
+                onTogglePlay={togglePlay}
+                onSeek={seek}
+                onOpenLetter={() => setLetterOpen(true)}
+                onHeartBurst={handleHeartBurst}
+                onHeartGiven={handleHeartGiven}
+              />
+            )}
+          </AnimatePresence>
 
-      <LoveLetterModal
-        open={letterOpen}
-        config={config}
-        heartsGiven={heartsGiven}
-        onClose={() => setLetterOpen(false)}
-        onReplay={restart}
-        onHeartBurst={handleHeartBurst}
-        onAddHeart={handleHeartGiven}
-      />
+          <LoveLetterModal
+            open={letterOpen}
+            config={config}
+            heartsGiven={heartsGiven}
+            onClose={() => setLetterOpen(false)}
+            onReplay={restart}
+            onHeartBurst={handleHeartBurst}
+            onAddHeart={handleHeartGiven}
+          />
+        </>
+      )}
     </div>
   );
 }
 
 export default App;
-
