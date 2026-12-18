@@ -761,15 +761,15 @@ export function drawBabyMonkey(
   idlePhase: number,
   alpha: number
 ) {
-  const bob = isJumping ? 0 : Math.sin(idlePhase) * 1.9;
+  const bob = isJumping ? 0 : Math.sin(idlePhase) * 0.9;
   const tailCurl = isJumping
-    ? Math.sin(jumpProgress * Math.PI) * 8
-    : Math.sin(idlePhase * 1.25) * 5.5;
+    ? Math.sin(jumpProgress * Math.PI) * 6
+    : Math.sin(idlePhase * 0.9) * 3.2;
   const swingAngle = isJumping
-    ? (0.5 - jumpProgress) * -0.58
+    ? (0.5 - jumpProgress) * -0.45
     : isHanging
-      ? Math.sin(idlePhase * 0.9) * 0.22
-      : Math.sin(idlePhase * 0.7) * 0.07;
+      ? Math.sin(idlePhase * 0.7) * 0.11
+      : Math.sin(idlePhase * 0.5) * 0.035;
 
   ctx.save();
   // When hanging beneath a vine tip, anchor below the vine; when perched, slightly above

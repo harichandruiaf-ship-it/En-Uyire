@@ -581,32 +581,32 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
     const monkeys: SkyMonkey[] = [
       {
         id: 'monkey-1',
-        scale: 0.9,
+        scale: 0.88,
         fromPerch: 1,
         toPerch: 2,
         jumpProgress: 0,
-        jumpSpeed: 0.018,
+        jumpSpeed: 0.014,
         isJumping: false,
         isHanging: true,
-        waitFrames: 45,
+        waitFrames: 160,
         idlePhase: 0,
-        idleSpeed: 0.075,
-        arcHeight: 42,
+        idleSpeed: 0.032,
+        arcHeight: 38,
         facing: 1,
       },
       {
         id: 'monkey-2',
-        scale: 0.76,
+        scale: 0.74,
         fromPerch: 4,
         toPerch: 3,
         jumpProgress: 0,
-        jumpSpeed: 0.022,
+        jumpSpeed: 0.016,
         isJumping: false,
         isHanging: false,
-        waitFrames: 95,
+        waitFrames: 420,
         idlePhase: 2.4,
-        idleSpeed: 0.092,
-        arcHeight: 48,
+        idleSpeed: 0.038,
+        arcHeight: 42,
         facing: -1,
       },
     ];
@@ -955,14 +955,14 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
             // Randomly decide whether to hang beneath a hanging tip or perch on top
             const landedPerch = perches[mk.fromPerch];
             mk.isHanging = landedPerch?.isHangingTip ? Math.random() > 0.35 : false;
-            mk.waitFrames = 32 + Math.floor(Math.random() * 115);
-            mk.idleSpeed = 0.065 + Math.random() * 0.045;
+            mk.waitFrames = 300 + Math.floor(Math.random() * 360);
+            mk.idleSpeed = 0.028 + Math.random() * 0.015;
             mk.facing = Math.random() > 0.4 ? dir : (dir === 1 ? -1 : 1);
             mx = pTo.x;
             my = pTo.y;
 
             // Gentle vine bounce on landing
-            perchVelocities[mk.fromPerch] += dir * (1.8 + Math.random() * 1.4);
+            perchVelocities[mk.fromPerch] += dir * (1.2 + Math.random() * 0.9);
 
             // Leave a landing heart on the hanging vine
             footstepHeartsRef.current.push({
@@ -995,12 +995,12 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
           }
         } else {
           mk.waitFrames -= 1;
-          // Occasionally glance the other way while resting/hanging
-          if (mk.waitFrames === 35 && Math.random() > 0.45) {
+          // Occasionally glance the other way calmly while resting
+          if (mk.waitFrames === 140 && Math.random() > 0.45) {
             mk.facing = mk.facing === 1 ? -1 : 1;
           }
           if (mk.waitFrames <= 0) {
-            // Randomly pick next perch (local vine hop or wide leap across the sky)
+            // Randomly pick next perch (local vine hop or occasional leap across)
             const candidates = [0, 1, 2, 3, 4, 5].filter((idx) => idx !== mk.fromPerch);
             const nextPerch = candidates[Math.floor(Math.random() * candidates.length)];
             mk.toPerch = nextPerch;
@@ -1009,18 +1009,18 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
 
             mk.jumpSpeed =
               distRatio > 0.4
-                ? 0.013 + Math.random() * 0.005
-                : 0.022 + Math.random() * 0.012;
+                ? 0.011 + Math.random() * 0.004
+                : 0.016 + Math.random() * 0.007;
             mk.arcHeight =
               distRatio > 0.4
-                ? (width < 640 ? 44 : 66) + Math.random() * 18
-                : 18 + Math.random() * 24;
+                ? (width < 640 ? 40 : 58) + Math.random() * 14
+                : 16 + Math.random() * 20;
             mk.isJumping = true;
             mk.jumpProgress = 0;
 
-            // Push off the vine smoothly
+            // Push off the vine softly
             const pushDir = pTarget.x >= pFrom.x ? -1 : 1;
-            perchVelocities[mk.fromPerch] += pushDir * (2.0 + Math.random() * 1.5);
+            perchVelocities[mk.fromPerch] += pushDir * (1.3 + Math.random() * 0.9);
 
             // Leave a takeoff heart right as the baby monkey jumps
             footstepHeartsRef.current.push({
@@ -1045,7 +1045,7 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
           mk.isHanging,
           mk.jumpProgress,
           mk.idlePhase,
-          animalAlpha * 1.05
+          animalAlpha * 0.85
         );
       }
 
