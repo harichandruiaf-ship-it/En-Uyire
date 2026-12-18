@@ -1,0 +1,632 @@
+import React, { useEffect, useRef } from 'react';
+import { ACT_META, ActId } from '../data/dedication';
+import { AudioEnergy } from '../hooks/useAudioEngine';
+
+export interface HeartBurstPoint {
+  x: number;
+  y: number;
+  id: number;
+}
+
+interface StarlightCanvasProps {
+  act: ActId;
+  isPlaying: boolean;
+  energyRef: React.MutableRefObject<AudioEnergy>;
+  heartBurstSignal: number;
+  burstPoint?: HeartBurstPoint | null;
+}
+
+interface StarParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  alpha: number;
+  phase: number;
+  isBokeh: boolean;
+}
+
+interface PetalParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  angle: number;
+  spin: number;
+  swayPhase: number;
+  alpha: number;
+  color: string;
+}
+
+interface TrailSpark {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+  size: number;
+  color: string;
+}
+
+interface HeartPulseWave {
+  x: number;
+  y: number;
+  size: number;
+  alpha: number;
+  color: string;
+}
+
+interface FloatingHeart {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  life: number;
+  maxLife: number;
+  swayPhase: number;
+  color: string;
+}
+
+interface PlacedHeartStar {
+  nx: number;
+  ny: number;
+  size: number;
+  phase: number;
+  color: string;
+}
+
+interface FloatingWhisper {
+  x: number;
+  y: number;
+  text: string;
+  life: number;
+  maxLife: number;
+  color: string;
+}
+
+const TAP_WHISPERS = [
+  'Thanga kutti ♥',
+  'for you forever ♥',
+  'Chella kutti ♥',
+  'till the last beat',
+  'Ammu kutti ♥',
+  'always yours ♥',
+  'Love you kutti ♥',
+  'only your name',
+  'En Uyire ♥',
+  'every heartbeat ♥',
+  'My Lakshu ♥',
+  'my safe place',
+  'Love you தங்கம் ♥',
+  'worth the wait ♥',
+  'Kannukutti ♥',
+  'my favorite smile',
+  'Ammu ♥',
+  'under every star',
+  'லக்ஷு ♥',
+  'home is you ♥',
+  'தங்கக்குட்டி ♥',
+  'forever & always',
+  'செல்லக்குட்டி ♥',
+  'you & me ♥',
+  'my பைத்தியம் ♥',
+  'all my heart ♥',
+  'purest love',
+  'my whole world ♥',
+];
+
+function createShuffledIndices(length: number, lastShown?: number): number[] {
+  const arr = Array.from({ length }, (_, i) => i);
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  // Avoid repeating the immediately preceding whisper across reshuffles
+  if (lastShown !== undefined && arr.length > 1 && arr[0] === lastShown) {
+    const swapIdx = 1 + Math.floor(Math.random() * (arr.length - 1));
+    [arr[0], arr[swapIdx]] = [arr[swapIdx], arr[0]];
+  }
+  return arr;
+}
+
+function hexToRgb(hex: string): [number, number, number] {
+  const clean = hex.replace('#', '');
+  const num = parseInt(clean, 16);
+  return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
+}
+
+function drawHeartPath(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
+  ctx.beginPath();
+  const topCurveHeight = size * 0.3;
+  ctx.moveTo(x, y + topCurveHeight);
+  ctx.bezierCurveTo(x, y, x - size / 2, y, x - size / 2, y + topCurveHeight);
+  ctx.bezierCurveTo(
+    x - size / 2,
+    y + (size + topCurveHeight) / 2,
+    x,
+    y + (size + topCurveHeight) / 1.15,
+    x,
+    y + size
+  );
+  ctx.bezierCurveTo(
+    x,
+    y + (size + topCurveHeight) / 1.15,
+    x + size / 2,
+    y + (size + topCurveHeight) / 2,
+    x + size / 2,
+    y + topCurveHeight
+  );
+  ctx.bezierCurveTo(x + size / 2, y, x, y, x, y + topCurveHeight);
+  ctx.closePath();
+}
+
+export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
+  act,
+  isPlaying,
+  energyRef,
+  heartBurstSignal,
+  burstPoint,
+}) => {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const actRef = useRef<ActId>(act);
+  const isPlayingRef = useRef<boolean>(isPlaying);
+  const sparksRef = useRef<TrailSpark[]>([]);
+  const heartWavesRef = useRef<HeartPulseWave[]>([]);
+  const heartsRef = useRef<FloatingHeart[]>([]);
+  const placedHeartsRef = useRef<PlacedHeartStar[]>([]);
+  const whispersRef = useRef<FloatingWhisper[]>([]);
+  const whisperDeckRef = useRef<number[]>(createShuffledIndices(TAP_WHISPERS.length));
+  const lastWhisperIdxRef = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    actRef.current = act;
+  }, [act]);
+
+  useEffect(() => {
+    isPlayingRef.current = isPlaying;
+  }, [isPlaying]);
+
+  const spawnHeartbeatAt = (cx: number, cy: number, large = false) => {
+    const tint = ACT_META[actRef.current].particleTint;
+    const w = window.innerWidth;
+    const numSparks = large ? 32 : 22;
+    const ringScale = large ? (w < 640 ? 3.2 : 4.0) : 1.75;
+    const velFactor = large ? 0.14 : 0.085;
+
+    heartWavesRef.current.push({
+      x: cx,
+      y: cy,
+      size: large ? 26 : 16,
+      alpha: 0.78,
+      color: '#F4A9BA',
+    });
+
+    for (let i = 0; i < numSparks; i++) {
+      const t = (i / numSparks) * Math.PI * 2;
+      const hx = 16 * Math.pow(Math.sin(t), 3);
+      const hy = -(
+        13 * Math.cos(t) -
+        5 * Math.cos(2 * t) -
+        2 * Math.cos(3 * t) -
+        Math.cos(4 * t)
+      );
+      sparksRef.current.push({
+        x: cx + hx * ringScale,
+        y: cy + hy * ringScale,
+        vx: hx * velFactor + (Math.random() - 0.5) * 0.35,
+        vy: hy * velFactor + (Math.random() - 0.5) * 0.35,
+        life: 0,
+        maxLife: (large ? 68 : 48) + Math.random() * 26,
+        size: (large ? 1.8 : 1.4) + Math.random() * 1.8,
+        color: i % 2 === 0 ? tint : '#F4A9BA',
+      });
+    }
+
+    const numHearts = large ? 12 : 6;
+    const spread = large ? Math.min(w * 0.55, 220) : 44;
+    for (let i = 0; i < numHearts; i++) {
+      heartsRef.current.push({
+        x: cx + (Math.random() - 0.5) * spread,
+        y: cy + (Math.random() - 0.5) * (large ? 70 : 18),
+        vx: (Math.random() - 0.5) * 0.75,
+        vy: -1.15 - Math.random() * 1.35,
+        size: (large ? 11 : 10) + Math.random() * 11,
+        life: 0,
+        maxLife: 80 + Math.random() * 35,
+        swayPhase: Math.random() * Math.PI * 2,
+        color: i % 3 === 0 ? '#F7D794' : '#F4A9BA',
+      });
+    }
+
+    if (sparksRef.current.length > 260) {
+      sparksRef.current.splice(0, sparksRef.current.length - 260);
+    }
+    if (heartsRef.current.length > 80) {
+      heartsRef.current.splice(0, heartsRef.current.length - 80);
+    }
+  };
+
+  useEffect(() => {
+    if (heartBurstSignal === 0) return;
+    spawnHeartbeatAt(window.innerWidth / 2, window.innerHeight / 2, true);
+  }, [heartBurstSignal]);
+
+  useEffect(() => {
+    if (!burstPoint) return;
+    spawnHeartbeatAt(burstPoint.x, burstPoint.y, false);
+  }, [burstPoint]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let width = window.innerWidth;
+    let height = window.innerHeight;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    const resize = () => {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resize();
+    window.addEventListener('resize', resize);
+
+    const starCount = width < 640 ? 64 : 110;
+    const stars: StarParticle[] = Array.from({ length: starCount }, (_, i) => ({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      vx: (Math.random() - 0.5) * 0.2,
+      vy: -0.07 - Math.random() * 0.22,
+      radius: i % 8 === 0 ? 4.5 + Math.random() * 6 : 0.8 + Math.random() * 1.8,
+      alpha: 0.22 + Math.random() * 0.65,
+      phase: Math.random() * Math.PI * 2,
+      isBokeh: i % 8 === 0,
+    }));
+
+    const petalColors = ['#F4A9BA', '#F7C6D4', '#E8B86D', '#E8A5B8'];
+    const petalCount = width < 640 ? 11 : 16;
+    const petals: PetalParticle[] = Array.from({ length: petalCount }, (_, i) => ({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      vx: -0.15 + Math.random() * 0.35,
+      vy: 0.22 + Math.random() * 0.35,
+      size: 4 + Math.random() * 4.5,
+      angle: Math.random() * Math.PI * 2,
+      spin: (Math.random() - 0.5) * 0.02,
+      swayPhase: Math.random() * Math.PI * 2,
+      alpha: 0.16 + Math.random() * 0.24,
+      color: petalColors[i % petalColors.length],
+    }));
+
+    const spawnTrailSparks = (px: number, py: number, count = 2) => {
+      const tint = ACT_META[actRef.current].particleTint;
+      for (let i = 0; i < count; i++) {
+        sparksRef.current.push({
+          x: px + (Math.random() - 0.5) * 8,
+          y: py + (Math.random() - 0.5) * 8,
+          vx: (Math.random() - 0.5) * 0.85,
+          vy: -0.45 - Math.random() * 0.85,
+          life: 0,
+          maxLife: 36 + Math.random() * 22,
+          size: 1.2 + Math.random() * 1.8,
+          color: Math.random() > 0.3 ? '#F4A9BA' : tint,
+        });
+      }
+      if (sparksRef.current.length > 260) {
+        sparksRef.current.splice(0, sparksRef.current.length - 260);
+      }
+    };
+
+    let lastMove = 0;
+    const onPointerMove = (e: PointerEvent) => {
+      const now = performance.now();
+      if (now - lastMove < 28) return;
+      lastMove = now;
+      spawnTrailSparks(e.clientX, e.clientY, 2);
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      const now = performance.now();
+      if (now - lastMove < 28 || e.touches.length === 0) return;
+      lastMove = now;
+      const touch = e.touches[0];
+      spawnTrailSparks(touch.clientX, touch.clientY, 2);
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && target.closest('button, input, a, textarea, select')) return;
+      spawnHeartbeatAt(e.clientX, e.clientY, false);
+
+      // Leave a persistent twinkling heart-star where she tapped
+      placedHeartsRef.current.push({
+        nx: e.clientX / Math.max(1, width),
+        ny: e.clientY / Math.max(1, height),
+        size: 6 + Math.random() * 4.5,
+        phase: Math.random() * Math.PI * 2,
+        color: Math.random() > 0.35 ? '#F4A9BA' : '#F7D794',
+      });
+      if (placedHeartsRef.current.length > 65) {
+        placedHeartsRef.current.shift();
+      }
+
+      // Float a non-repeating whispered phrase from her tap
+      if (whisperDeckRef.current.length === 0) {
+        whisperDeckRef.current = createShuffledIndices(
+          TAP_WHISPERS.length,
+          lastWhisperIdxRef.current
+        );
+      }
+      const nextIdx = whisperDeckRef.current.shift()!;
+      lastWhisperIdxRef.current = nextIdx;
+      const text = TAP_WHISPERS[nextIdx];
+      whispersRef.current.push({
+        x: Math.min(width - 68, Math.max(68, e.clientX)),
+        y: Math.max(48, e.clientY - 14),
+        text,
+        life: 0,
+        maxLife: 68,
+        color: '#FCE3EC',
+      });
+    };
+
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('pointerdown', onPointerDown, { passive: true });
+    window.addEventListener('touchmove', onTouchMove, { passive: true });
+
+    let rafId = 0;
+
+    const render = (timeMs: number) => {
+      const t = timeMs * 0.001;
+      const currentAct = actRef.current;
+      const meta = ACT_META[currentAct];
+      const energy = energyRef.current;
+      const [r, g, b] = hexToRgb(meta.particleTint);
+
+      ctx.clearRect(0, 0, width, height);
+
+      // Constellation heart-matrix during Act III (Solo) & Act IV (Chorus)
+      if (isPlayingRef.current && (currentAct === 'solo' || currentAct === 'chorus')) {
+        const cx = width / 2;
+        const cy = height / 2 - (width < 640 ? 28 : 20);
+        const baseScale =
+          width < 640
+            ? currentAct === 'solo'
+              ? 0.017
+              : 0.015
+            : currentAct === 'solo'
+              ? 0.0115
+              : 0.0095;
+        const scale = Math.min(width, height) * baseScale * (1 + energy.bass * 0.15);
+        const pts: { x: number; y: number }[] = [];
+        const numPts = 28;
+        for (let i = 0; i < numPts; i++) {
+          const angle = (i / numPts) * Math.PI * 2 + t * 0.08;
+          const hx = 16 * Math.pow(Math.sin(angle), 3);
+          const hy = -(
+            13 * Math.cos(angle) -
+            5 * Math.cos(2 * angle) -
+            2 * Math.cos(3 * angle) -
+            Math.cos(4 * angle)
+          );
+          pts.push({ x: cx + hx * scale, y: cy + hy * scale });
+        }
+
+        ctx.save();
+        ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${0.15 + energy.mid * 0.25})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let i = 0; i < pts.length; i++) {
+          const next = pts[(i + 1) % pts.length];
+          ctx.moveTo(pts[i].x, pts[i].y);
+          ctx.lineTo(next.x, next.y);
+        }
+        ctx.stroke();
+
+        for (let i = 0; i < pts.length; i++) {
+          const pulse = 1.4 + (energy.bands[i % energy.bands.length] || 0) * 3;
+          ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${0.48 + energy.overall * 0.45})`;
+          ctx.beginPath();
+          ctx.arc(pts[i].x, pts[i].y, pulse, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Floating stars & warm bokeh
+      for (const star of stars) {
+        const boost = 1 + energy.overall * 1.4;
+        star.x += star.vx * boost;
+        star.y += star.vy * boost;
+
+        if (star.y < -20) {
+          star.y = height + 20;
+          star.x = Math.random() * width;
+        }
+        if (star.x < -20) star.x = width + 20;
+        if (star.x > width + 20) star.x = -20;
+
+        const twinkle = 0.55 + 0.45 * Math.sin(t * 1.8 + star.phase);
+        const alpha =
+          star.alpha *
+          twinkle *
+          (star.isBokeh ? 0.26 + energy.bass * 0.35 : 0.75 + energy.treble * 0.35);
+
+        if (star.isBokeh) {
+          const grad = ctx.createRadialGradient(
+            star.x,
+            star.y,
+            0,
+            star.x,
+            star.y,
+            star.radius * (1 + energy.bass * 0.5)
+          );
+          grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${alpha})`);
+          grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(star.x, star.y, star.radius * (1 + energy.bass * 0.5), 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${Math.min(1, alpha)})`;
+          ctx.beginPath();
+          ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Drifting soft rose-gold & sakura petals
+      for (const petal of petals) {
+        petal.x += petal.vx + Math.sin(t * 0.9 + petal.swayPhase) * 0.28;
+        petal.y += petal.vy * (1 + energy.overall * 0.4);
+        petal.angle += petal.spin;
+
+        if (petal.y > height + 16) {
+          petal.y = -16;
+          petal.x = Math.random() * width;
+        }
+        if (petal.x < -16) petal.x = width + 16;
+        if (petal.x > width + 16) petal.x = -16;
+
+        const [pr, pg, pb] = hexToRgb(petal.color);
+        ctx.save();
+        ctx.translate(petal.x, petal.y);
+        ctx.rotate(petal.angle);
+        ctx.fillStyle = `rgba(${pr}, ${pg}, ${pb}, ${petal.alpha})`;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, petal.size, petal.size * 0.52, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Pointer & heart-burst sparks
+      for (let i = sparksRef.current.length - 1; i >= 0; i--) {
+        const sp = sparksRef.current[i];
+        sp.life += 1;
+        sp.x += sp.vx;
+        sp.y += sp.vy;
+        if (sp.life >= sp.maxLife) {
+          sparksRef.current.splice(i, 1);
+          continue;
+        }
+        const progress = sp.life / sp.maxLife;
+        const alpha = (1 - progress) * 0.88;
+        const [sr, sg, sb] = hexToRgb(sp.color);
+        ctx.fillStyle = `rgba(${sr}, ${sg}, ${sb}, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, sp.size * (1 - progress * 0.4), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Floating hearts
+      for (let i = heartsRef.current.length - 1; i >= 0; i--) {
+        const ht = heartsRef.current[i];
+        ht.life += 1;
+        ht.x += ht.vx + Math.sin(t * 2.5 + ht.swayPhase) * 0.45;
+        ht.y += ht.vy;
+        if (ht.life >= ht.maxLife) {
+          heartsRef.current.splice(i, 1);
+          continue;
+        }
+        const progress = ht.life / ht.maxLife;
+        const alpha = progress < 0.15 ? (progress / 0.15) * 0.82 : (1 - progress) * 0.82;
+        const [hr, hg, hb] = hexToRgb(ht.color);
+        ctx.save();
+        ctx.fillStyle = `rgba(${hr}, ${hg}, ${hb}, ${alpha})`;
+        ctx.shadowColor = `rgba(${hr}, ${hg}, ${hb}, 0.5)`;
+        ctx.shadowBlur = 10;
+        drawHeartPath(ctx, ht.x, ht.y - ht.size / 2, ht.size * (0.9 + progress * 0.28));
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Persistent twinkling heart-stars placed by her taps
+      for (const ph of placedHeartsRef.current) {
+        const px = ph.nx * width;
+        const py = ph.ny * height;
+        const pulse = 0.52 + 0.48 * Math.sin(t * 2.4 + ph.phase);
+        const alpha = 0.32 + pulse * 0.48 + energy.overall * 0.2;
+        const [phr, phg, phb] = hexToRgb(ph.color);
+        ctx.save();
+        ctx.fillStyle = `rgba(${phr}, ${phg}, ${phb}, ${Math.min(0.95, alpha)})`;
+        ctx.shadowColor = `rgba(${phr}, ${phg}, ${phb}, 0.65)`;
+        ctx.shadowBlur = 10 + pulse * 6;
+        drawHeartPath(ctx, px, py - ph.size / 2, ph.size * (0.9 + pulse * 0.16));
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Expanding glowing heart-shaped pulse outlines (replaces circular waves!)
+      for (let i = heartWavesRef.current.length - 1; i >= 0; i--) {
+        const hw = heartWavesRef.current[i];
+        hw.size += 2.3;
+        hw.alpha *= 0.935;
+        if (hw.alpha < 0.025) {
+          heartWavesRef.current.splice(i, 1);
+          continue;
+        }
+        const [hwr, hwg, hwb] = hexToRgb(hw.color);
+        ctx.save();
+        ctx.strokeStyle = `rgba(${hwr}, ${hwg}, ${hwb}, ${hw.alpha})`;
+        ctx.lineWidth = 1.4;
+        ctx.shadowColor = `rgba(${hwr}, ${hwg}, ${hwb}, 0.4)`;
+        ctx.shadowBlur = 8;
+        drawHeartPath(ctx, hw.x, hw.y - hw.size / 2, hw.size);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Whispered cursive words rising from her taps
+      for (let i = whispersRef.current.length - 1; i >= 0; i--) {
+        const w = whispersRef.current[i];
+        w.life += 1;
+        w.y -= 0.72;
+        if (w.life >= w.maxLife) {
+          whispersRef.current.splice(i, 1);
+          continue;
+        }
+        const p = w.life / w.maxLife;
+        const alpha = p < 0.2 ? (p / 0.2) * 0.9 : (1 - p) * 0.9;
+        ctx.save();
+        ctx.font = '600 17px "Noto Sans Tamil", Caveat, cursive';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = `rgba(252, 227, 236, ${alpha})`;
+        ctx.shadowColor = 'rgba(244, 169, 186, 0.55)';
+        ctx.shadowBlur = 8;
+        ctx.fillText(w.text, w.x, w.y);
+        ctx.restore();
+      }
+
+      rafId = requestAnimationFrame(render);
+    };
+
+    rafId = requestAnimationFrame(render);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', resize);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('touchmove', onTouchMove);
+    };
+  }, [energyRef]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      className="pointer-events-none fixed inset-0 z-10"
+      aria-hidden="true"
+    />
+  );
+};

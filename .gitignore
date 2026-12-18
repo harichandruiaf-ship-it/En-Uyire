@@ -1,0 +1,12 @@
+# Dependencies
+node_modules/
+
+# Build output (Vercel runs npm run build)
+dist/
+*.tsbuildinfo
+
+# Logs & OS files
+npm-debug.log*
+.DS_Store
+.env
+.env.local
