@@ -1,6 +1,11 @@
 import React, { useEffect, useRef } from 'react';
 import { ACT_META, ActId } from '../data/dedication';
 import { AudioEnergy } from '../hooks/useAudioEngine';
+import {
+  drawArticulatedDeer,
+  drawArticulatedElephant,
+  SkyHerd,
+} from '../utils/skyAnimals';
 
 export interface HeartBurstPoint {
   x: number;
@@ -83,6 +88,16 @@ interface FloatingWhisper {
   x: number;
   y: number;
   text: string;
+  life: number;
+  maxLife: number;
+  color: string;
+}
+
+interface FootstepHeart {
+  x: number;
+  y: number;
+  vy: number;
+  size: number;
   life: number;
   maxLife: number;
   color: string;
@@ -179,6 +194,7 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
   const heartsRef = useRef<FloatingHeart[]>([]);
   const placedHeartsRef = useRef<PlacedHeartStar[]>([]);
   const whispersRef = useRef<FloatingWhisper[]>([]);
+  const footstepHeartsRef = useRef<FootstepHeart[]>([]);
   const whisperDeckRef = useRef<number[]>(createShuffledIndices(TAP_WHISPERS.length));
   const lastWhisperIdxRef = useRef<number | undefined>(undefined);
 
@@ -385,6 +401,42 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
     window.addEventListener('pointerdown', onPointerDown, { passive: true });
     window.addEventListener('touchmove', onTouchMove, { passive: true });
 
+    const herds: SkyHerd[] = [
+      {
+        id: 'deer-family',
+        direction: 1,
+        progress: -0.05,
+        speed: 0.00115,
+        baseYRatio: 0.2,
+        arcAmplitude: 18,
+        stridePhase: 0,
+        strideSpeed: 0.095,
+        cooldown: 0,
+        members: [
+          { kind: 'deer', isBaby: false, scale: 1.0, phaseOffset: 0, followDist: 0, followYOffset: 0 },
+          { kind: 'deer', isBaby: true, scale: 0.62, phaseOffset: 1.2, followDist: 50, followYOffset: 4 },
+        ],
+        lastFootTrigger: {},
+      },
+      {
+        id: 'elephant-family',
+        direction: -1,
+        progress: 1.28,
+        speed: 0.00076,
+        baseYRatio: 0.74,
+        arcAmplitude: 12,
+        stridePhase: 0,
+        strideSpeed: 0.062,
+        cooldown: 0,
+        members: [
+          { kind: 'elephant', isBaby: false, scale: 0.96, phaseOffset: 0, followDist: 0, followYOffset: 0 },
+          { kind: 'elephant', isBaby: true, scale: 0.56, phaseOffset: 0.95, followDist: 56, followYOffset: 5 },
+        ],
+        lastFootTrigger: {},
+      },
+    ];
+    const footCooldowns: Record<string, number> = {};
+
     let rafId = 0;
 
     const render = (timeMs: number) => {
@@ -547,6 +599,130 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
         ctx.shadowColor = `rgba(${hr}, ${hg}, ${hb}, 0.5)`;
         ctx.shadowBlur = 10;
         drawHeartPath(ctx, ht.x, ht.y - ht.size / 2, ht.size * (0.9 + progress * 0.28));
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Celestial Deer & Elephant families gliding across the sky, leaving hearts in their footsteps
+      const responsiveScale = width < 640 ? 0.72 : 1.0;
+      const animalAlpha = isPlayingRef.current ? 0.42 + energy.overall * 0.14 : 0.34;
+
+      for (const herd of herds) {
+        if (herd.cooldown > 0) {
+          herd.cooldown -= 1;
+          continue;
+        }
+
+        const speedBoost = 1 + (isPlayingRef.current ? energy.overall * 0.3 : 0);
+        herd.progress += herd.direction * herd.speed * speedBoost;
+        herd.stridePhase += herd.strideSpeed * speedBoost;
+
+        const outOfBounds =
+          (herd.direction === 1 && herd.progress > 1.22) ||
+          (herd.direction === -1 && herd.progress < -0.22);
+
+        if (outOfBounds) {
+          herd.direction = herd.direction === 1 ? -1 : 1;
+          herd.progress = herd.direction === 1 ? -0.18 : 1.18;
+          // Gently vary sky altitude on next pass while keeping center lyrics clear
+          if (herd.id === 'deer-family') {
+            herd.baseYRatio = herd.direction === 1 ? 0.2 : 0.25;
+          } else {
+            herd.baseYRatio = herd.direction === -1 ? 0.74 : 0.7;
+          }
+          herd.cooldown = 140 + Math.floor(Math.random() * 120);
+          continue;
+        }
+
+        for (let mIdx = 0; mIdx < herd.members.length; mIdx++) {
+          const member = herd.members[mIdx];
+          const mx =
+            herd.progress * width - herd.direction * member.followDist * responsiveScale;
+          const localProgress = mx / Math.max(1, width);
+          const arcY =
+            Math.sin(localProgress * Math.PI * 1.4) * herd.arcAmplitude +
+            member.followYOffset * responsiveScale;
+          const my = herd.baseYRatio * height + arcY;
+
+          if (mx < -90 || mx > width + 90) continue;
+
+          const mScale = member.scale * responsiveScale;
+          const mPhase =
+            herd.stridePhase * (member.isBaby ? 1.14 : 1) + member.phaseOffset;
+
+          const plantedFeet =
+            member.kind === 'deer'
+              ? drawArticulatedDeer(
+                  ctx,
+                  mx,
+                  my,
+                  herd.direction,
+                  mScale,
+                  mPhase,
+                  member.isBaby,
+                  animalAlpha
+                )
+              : drawArticulatedElephant(
+                  ctx,
+                  mx,
+                  my,
+                  herd.direction,
+                  mScale,
+                  mPhase,
+                  member.isBaby,
+                  animalAlpha
+                );
+
+          const key = `${herd.id}-${mIdx}`;
+          footCooldowns[key] = (footCooldowns[key] || 0) - 1;
+
+          if (plantedFeet.length > 0 && footCooldowns[key] <= 0) {
+            const foot = plantedFeet[0];
+            footCooldowns[key] = member.kind === 'deer' ? (member.isBaby ? 14 : 17) : (member.isBaby ? 20 : 24);
+            footstepHeartsRef.current.push({
+              x: foot.x,
+              y: foot.y,
+              vy: -0.18 - Math.random() * 0.14,
+              size: (member.isBaby ? 5.2 : 7.5) * responsiveScale,
+              life: 0,
+              maxLife: 135 + Math.random() * 30,
+              color: mIdx === 0 ? '#F7D794' : '#F4A9BA',
+            });
+            if (footstepHeartsRef.current.length > 120) {
+              footstepHeartsRef.current.shift();
+            }
+            // Tiny golden sparkle from the footstep
+            sparksRef.current.push({
+              x: foot.x,
+              y: foot.y,
+              vx: -herd.direction * 0.25 + (Math.random() - 0.5) * 0.35,
+              vy: -0.25 - Math.random() * 0.3,
+              life: 0,
+              maxLife: 34,
+              size: 1.3,
+              color: '#FCE3EC',
+            });
+          }
+        }
+      }
+
+      // Heart-shaped footsteps left behind by running deer & elephants
+      for (let i = footstepHeartsRef.current.length - 1; i >= 0; i--) {
+        const fh = footstepHeartsRef.current[i];
+        fh.life += 1;
+        fh.y += fh.vy;
+        if (fh.life >= fh.maxLife) {
+          footstepHeartsRef.current.splice(i, 1);
+          continue;
+        }
+        const p = fh.life / fh.maxLife;
+        const alpha = p < 0.12 ? (p / 0.12) * 0.85 : (1 - p) * 0.85;
+        const [fhr, fhg, fhb] = hexToRgb(fh.color);
+        ctx.save();
+        ctx.fillStyle = `rgba(${fhr}, ${fhg}, ${fhb}, ${alpha})`;
+        ctx.shadowColor = `rgba(${fhr}, ${fhg}, ${fhb}, 0.6)`;
+        ctx.shadowBlur = 8;
+        drawHeartPath(ctx, fh.x, fh.y - fh.size / 2, fh.size * (0.9 + p * 0.25));
         ctx.fill();
         ctx.restore();
       }
