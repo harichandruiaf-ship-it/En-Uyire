@@ -25,7 +25,7 @@ interface LyricStageProps {
   duration: number;
   isPlaying: boolean;
   hasEnded: boolean;
-  heartsGiven: number;
+  hasTappedSky: boolean;
   langMode: LyricLanguageMode;
   energyRef: React.MutableRefObject<AudioEnergy>;
   onLangModeChange: (mode: LyricLanguageMode) => void;
@@ -33,7 +33,6 @@ interface LyricStageProps {
   onSeek: (seconds: number) => void;
   onOpenLetter: () => void;
   onHeartBurst: () => void;
-  onHeartGiven: () => void;
 }
 
 function formatTime(sec: number): string {
@@ -114,7 +113,7 @@ export const LyricStage: React.FC<LyricStageProps> = ({
   duration,
   isPlaying,
   hasEnded,
-  heartsGiven,
+  hasTappedSky,
   langMode,
   energyRef,
   onLangModeChange,
@@ -122,7 +121,6 @@ export const LyricStage: React.FC<LyricStageProps> = ({
   onSeek,
   onOpenLetter,
   onHeartBurst,
-  onHeartGiven,
 }) => {
   const activeIndex = useMemo(() => {
     const idx = LYRIC_CUES.findIndex(
@@ -158,15 +156,6 @@ export const LyricStage: React.FC<LyricStageProps> = ({
     }
   }, [activeCue.isHighlightName, onHeartBurst]);
 
-  const handleStageTap = (e: React.PointerEvent<HTMLElement>) => {
-    const target = e.target as HTMLElement;
-    if (target.closest('button, input, a')) return;
-    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-      navigator.vibrate?.([12, 26, 18]);
-    }
-    onHeartGiven();
-  };
-
   const skipBy = (delta: number) => {
     if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
       navigator.vibrate?.(12);
@@ -180,10 +169,7 @@ export const LyricStage: React.FC<LyricStageProps> = ({
   };
 
   return (
-    <div
-      onPointerDown={handleStageTap}
-      className="relative z-20 flex min-h-dvh w-full flex-col justify-between overflow-x-hidden px-4 pb-[max(0.95rem,env(safe-area-inset-bottom))] pt-[max(0.9rem,env(safe-area-inset-top))] sm:px-8 sm:pb-8 sm:pt-7"
-    >
+    <div className="relative z-20 flex min-h-dvh w-full flex-col justify-between overflow-x-hidden px-4 pb-[max(0.95rem,env(safe-area-inset-bottom))] pt-[max(0.9rem,env(safe-area-inset-top))] sm:px-8 sm:pb-8 sm:pt-7">
       {/* Dynamic Ambient Lighting */}
       <div
         className="pointer-events-none fixed inset-0 -z-10 transition-all duration-1000"
@@ -245,8 +231,8 @@ export const LyricStage: React.FC<LyricStageProps> = ({
         </div>
       </header>
 
-      {/* Center Kinetic Lyric Stage — Pure, Immersive, Touch-Reactive */}
-      <main className="relative mx-auto flex w-full max-w-4xl flex-1 cursor-pointer flex-col items-center justify-center py-3 text-center select-none sm:py-6">
+      {/* Center Kinetic Lyric Stage — Pure, Immersive */}
+      <main className="relative mx-auto flex w-full max-w-4xl flex-1 flex-col items-center justify-center py-3 text-center select-none sm:py-6">
         {/* Soft breathing halo during instrumentals, chorus, or vow */}
         {(activeCue.isInstrumental || act === 'chorus' || act === 'vow') && (
           <motion.div
@@ -432,7 +418,7 @@ export const LyricStage: React.FC<LyricStageProps> = ({
                   {activeCue.memoryNote.caption}
                 </p>
               </motion.div>
-            ) : heartsGiven === 0 ? (
+            ) : !hasTappedSky ? (
               <motion.div
                 key="tap-invite"
                 initial={{ opacity: 0, y: 8 }}

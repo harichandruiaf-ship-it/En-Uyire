@@ -106,9 +106,6 @@ export function drawArticulatedElephant(
   const nearColor = `rgba(247, 215, 148, ${alpha})`;
   const earColor = `rgba(244, 169, 186, ${alpha * 0.92})`;
 
-  ctx.shadowColor = `rgba(244, 169, 186, ${alpha * 0.55})`;
-  ctx.shadowBlur = 14;
-
   // Far legs
   ctx.strokeStyle = farColor;
   for (const leg of legSpecs.filter((l) => l.isFar)) {
@@ -235,9 +232,6 @@ export function drawArticulatedDeer(
   const farColor = `rgba(244, 169, 186, ${alpha * 0.62})`;
   const nearColor = `rgba(252, 227, 236, ${alpha * 0.96})`;
 
-  ctx.shadowColor = `rgba(244, 169, 186, ${alpha * 0.6})`;
-  ctx.shadowBlur = 13;
-
   // Far legs
   ctx.strokeStyle = farColor;
   for (const leg of legSpecs.filter((l) => l.isFar)) {
@@ -359,9 +353,6 @@ export function drawArticulatedPanda(
   const darkPatch = `rgba(38, 22, 48, ${Math.min(0.9, alpha * 1.35)})`;
   const farPaw = `rgba(48, 28, 60, ${alpha * 0.9})`;
 
-  ctx.shadowColor = `rgba(244, 169, 186, ${alpha * 0.65})`;
-  ctx.shadowBlur = 14;
-
   // Far dark panda limbs
   ctx.strokeStyle = farPaw;
   for (const leg of legSpecs.filter((l) => l.isFar)) {
@@ -459,9 +450,6 @@ export function drawSkyLovebird(
   ctx.scale(direction * scale, scale);
   ctx.rotate(tilt);
 
-  ctx.shadowColor = `rgba(244, 169, 186, ${alpha * 0.7})`;
-  ctx.shadowBlur = 12;
-
   // Back wing
   ctx.fillStyle = `rgba(247, 215, 148, ${alpha * 0.72})`;
   ctx.beginPath();
@@ -542,8 +530,8 @@ function organicSway(timeSec: number, seed: number, amp: number): number {
 }
 
 /**
- * Draws graceful hanging Aalamaram / Banyan boughs & drooping aerial vines (kilai)
- * from the top sky edge with organic multi-harmonic wind sway.
+ * Draws flexible, swaying Banyan aerial roots / hanging vines (வேர் / vizhuthu)
+ * hanging naturally downward from the top sky edge with realistic pendulum lag.
  */
 export function drawTopSkyBranches(
   ctx: CanvasRenderingContext2D,
@@ -554,195 +542,131 @@ export function drawTopSkyBranches(
   perchImpulses: number[]
 ): BranchPerch[] {
   const isMobile = width < 640;
-  const span = isMobile ? width * 0.33 : Math.min(width * 0.27, 340);
 
-  // Non-repeating breeze sway values for left & right canopies
-  const swayL1 = organicSway(timeSec, 0.3, 6.5) + (perchImpulses[0] || 0);
-  const swayL2 = organicSway(timeSec, 1.8, 8.5) + (perchImpulses[1] || 0);
-  const swayL3 = organicSway(timeSec, 3.1, 7.0) + (perchImpulses[2] || 0);
+  // 6 flexible hanging vines anchored along the top edge (3 left, 3 right)
+  const vineDefs = [
+    { xRatio: isMobile ? 0.08 : 0.07, len: isMobile ? 76 : 102, seed: 0.4, thick: 2.0 },
+    { xRatio: isMobile ? 0.17 : 0.15, len: isMobile ? 106 : 142, seed: 1.9, thick: 2.4 },
+    { xRatio: isMobile ? 0.27 : 0.23, len: isMobile ? 84 : 112, seed: 3.3, thick: 1.8 },
+    { xRatio: isMobile ? 0.73 : 0.77, len: isMobile ? 88 : 118, seed: 4.5, thick: 1.8 },
+    { xRatio: isMobile ? 0.83 : 0.85, len: isMobile ? 110 : 148, seed: 6.1, thick: 2.4 },
+    { xRatio: isMobile ? 0.92 : 0.93, len: isMobile ? 78 : 106, seed: 7.4, thick: 2.0 },
+  ];
 
-  const swayR1 = organicSway(timeSec, 4.4, 7.0) + (perchImpulses[3] || 0);
-  const swayR2 = organicSway(timeSec, 5.9, 8.5) + (perchImpulses[4] || 0);
-  const swayR3 = organicSway(timeSec, 7.2, 6.5) + (perchImpulses[5] || 0);
-
-  const dropTopL = Math.max(58, height * 0.08);
-  const dropTopR = Math.max(64, height * 0.09);
-
-  // Anchor coordinates for 6 organic hanging perches (3 left, 3 right)
-  const p0: BranchPerch = {
-    x: span * 0.24 + swayL1 * 0.55,
-    y: dropTopL + (isMobile ? 28 : 36) + Math.abs(swayL1) * 0.2,
-    isHangingTip: true,
-  };
-  const p1: BranchPerch = {
-    x: span * 0.62 + swayL2 * 0.7,
-    y: dropTopL + (isMobile ? 42 : 56) + swayL2 * 0.25,
-    isHangingTip: true,
-  };
-  const p2: BranchPerch = {
-    x: span * 0.94 + swayL3 * 0.85,
-    y: dropTopL + (isMobile ? 22 : 30) + swayL3 * 0.3,
-    isHangingTip: false,
-  };
-
-  const p3: BranchPerch = {
-    x: width - span * 0.92 + swayR1 * 0.85,
-    y: dropTopR + (isMobile ? 26 : 34) + swayR1 * 0.3,
-    isHangingTip: false,
-  };
-  const p4: BranchPerch = {
-    x: width - span * 0.58 + swayR2 * 0.7,
-    y: dropTopR + (isMobile ? 46 : 60) + swayR2 * 0.25,
-    isHangingTip: true,
-  };
-  const p5: BranchPerch = {
-    x: width - span * 0.22 + swayR3 * 0.55,
-    y: dropTopR + (isMobile ? 30 : 40) + Math.abs(swayR3) * 0.2,
-    isHangingTip: true,
-  };
+  // Scale slightly with viewport height while keeping center lyrics clear
+  const heightFactor = Math.min(1.15, Math.max(0.82, height / 844));
 
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
-  const boughColor = `rgba(176, 122, 162, ${alpha * 0.72})`;
-  const vineColor = `rgba(218, 154, 182, ${alpha * 0.56})`;
-  const rimColor = `rgba(247, 215, 148, ${alpha * 0.42})`;
+  const rootColor = `rgba(196, 140, 178, ${alpha * 0.68})`;
+  const highlightColor = `rgba(247, 215, 148, ${alpha * 0.36})`;
+  const tendrilColor = `rgba(228, 168, 194, ${alpha * 0.45})`;
 
-  ctx.shadowColor = `rgba(244, 169, 186, ${alpha * 0.35})`;
-  ctx.shadowBlur = 10;
+  const perches: BranchPerch[] = [];
 
-  // --- LEFT ARCHING & DROOPING BANYAN BOUGH ---
-  ctx.strokeStyle = boughColor;
-  ctx.lineWidth = 3.2;
-  ctx.beginPath();
-  ctx.moveTo(-8, -4);
-  ctx.bezierCurveTo(
-    span * 0.22,
-    dropTopL * 0.65,
-    span * 0.55 + swayL2 * 0.3,
-    dropTopL + 10,
-    p2.x,
-    p2.y
-  );
-  ctx.stroke();
+  for (let i = 0; i < vineDefs.length; i++) {
+    const def = vineDefs[i];
+    const anchorX = width * def.xRatio;
+    const len = def.len * heightFactor;
 
-  // Drooping hanging aerial vine strands on left (vizhuthu)
-  ctx.strokeStyle = vineColor;
-  ctx.lineWidth = 1.9;
-  ctx.beginPath();
-  ctx.moveTo(span * 0.2, dropTopL * 0.56);
-  ctx.quadraticCurveTo(span * 0.21 + swayL1 * 0.25, dropTopL + 8, p0.x, p0.y);
-  ctx.stroke();
+    // Flexible rope physics: mid-section sways softly, lower tip lags naturally in phase
+    const impulse = perchImpulses[i] || 0;
+    const midSway = organicSway(timeSec, def.seed, 5.5) + impulse * 0.45;
+    const tipSway = organicSway(timeSec - 0.45, def.seed, 11.5) + impulse;
 
-  ctx.lineWidth = 2.1;
-  ctx.beginPath();
-  ctx.moveTo(span * 0.52 + swayL2 * 0.2, dropTopL * 0.9);
-  ctx.quadraticCurveTo(span * 0.57 + swayL2 * 0.4, dropTopL + 22, p1.x, p1.y);
-  ctx.stroke();
+    const midX = anchorX + midSway;
+    const midY = len * 0.52;
 
-  // Extra wispy leaf-tendril hanging down gently
-  ctx.lineWidth = 1.3;
-  ctx.beginPath();
-  ctx.moveTo(span * 0.78 + swayL3 * 0.35, dropTopL + 12);
-  ctx.quadraticCurveTo(
-    span * 0.8 + swayL3 * 0.7,
-    dropTopL + 36,
-    span * 0.77 + swayL3 * 1.1,
-    dropTopL + (isMobile ? 54 : 68)
-  );
-  ctx.stroke();
+    // Natural arc-length conservation: as the hanging root swings out, the tip lifts slightly
+    const tipX = anchorX + tipSway;
+    const tipY = Math.max(54, len - Math.abs(tipSway) * 0.14);
 
-  // --- RIGHT ARCHING & DROOPING BANYAN BOUGH ---
-  ctx.strokeStyle = boughColor;
-  ctx.lineWidth = 3.2;
-  ctx.beginPath();
-  ctx.moveTo(width + 8, -4);
-  ctx.bezierCurveTo(
-    width - span * 0.2,
-    dropTopR * 0.68,
-    width - span * 0.54 + swayR2 * 0.3,
-    dropTopR + 12,
-    p3.x,
-    p3.y
-  );
-  ctx.stroke();
+    // Subtle soft glow under-stroke (fast alternative to shadowBlur)
+    ctx.strokeStyle = `rgba(244, 169, 186, ${alpha * 0.18})`;
+    ctx.lineWidth = def.thick + 2.4;
+    ctx.beginPath();
+    ctx.moveTo(anchorX, -4);
+    ctx.bezierCurveTo(
+      anchorX + midSway * 0.3,
+      len * 0.25,
+      midX,
+      midY,
+      tipX,
+      tipY
+    );
+    ctx.stroke();
 
-  // Drooping hanging aerial vine strands on right
-  ctx.strokeStyle = vineColor;
-  ctx.lineWidth = 2.1;
-  ctx.beginPath();
-  ctx.moveTo(width - span * 0.5 + swayR2 * 0.2, dropTopR * 0.92);
-  ctx.quadraticCurveTo(width - span * 0.55 + swayR2 * 0.4, dropTopR + 24, p4.x, p4.y);
-  ctx.stroke();
+    // Main flexible hanging aerial root (வேர்)
+    ctx.strokeStyle = rootColor;
+    ctx.lineWidth = def.thick;
+    ctx.beginPath();
+    ctx.moveTo(anchorX, -4);
+    ctx.bezierCurveTo(
+      anchorX + midSway * 0.3,
+      len * 0.25,
+      midX,
+      midY,
+      tipX,
+      tipY
+    );
+    ctx.stroke();
 
-  ctx.lineWidth = 1.9;
-  ctx.beginPath();
-  ctx.moveTo(width - span * 0.19, dropTopR * 0.58);
-  ctx.quadraticCurveTo(width - span * 0.2 + swayR3 * 0.25, dropTopR + 10, p5.x, p5.y);
-  ctx.stroke();
+    // Rim highlight along top edge of curve
+    ctx.strokeStyle = highlightColor;
+    ctx.lineWidth = 0.85;
+    ctx.beginPath();
+    ctx.moveTo(anchorX - 0.8, -4);
+    ctx.bezierCurveTo(
+      anchorX + midSway * 0.3 - 0.6,
+      len * 0.25,
+      midX - 0.6,
+      midY,
+      tipX - 0.4,
+      tipY - 2
+    );
+    ctx.stroke();
 
-  ctx.lineWidth = 1.3;
-  ctx.beginPath();
-  ctx.moveTo(width - span * 0.74 + swayR1 * 0.35, dropTopR + 15);
-  ctx.quadraticCurveTo(
-    width - span * 0.76 + swayR1 * 0.7,
-    dropTopR + 38,
-    width - span * 0.73 + swayR1 * 1.1,
-    dropTopR + (isMobile ? 56 : 70)
-  );
-  ctx.stroke();
+    // Delicate secondary rootlet splitting softly from lower half
+    const splitY = len * 0.58;
+    const splitX = anchorX + midSway * 0.85;
+    const side = i % 2 === 0 ? 1 : -1;
+    const subTipX = tipX + side * (8 + (i % 3) * 3) + tipSway * 0.22;
+    const subTipY = tipY + 14;
 
-  // Soft gold rim sheen along top boughs
-  ctx.strokeStyle = rimColor;
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(-6, -5);
-  ctx.bezierCurveTo(
-    span * 0.22,
-    dropTopL * 0.63,
-    span * 0.55 + swayL2 * 0.3,
-    dropTopL + 8,
-    p2.x,
-    p2.y - 1.5
-  );
-  ctx.moveTo(width + 6, -5);
-  ctx.bezierCurveTo(
-    width - span * 0.2,
-    dropTopR * 0.66,
-    width - span * 0.54 + swayR2 * 0.3,
-    dropTopR + 10,
-    p3.x,
-    p3.y - 1.5
-  );
-  ctx.stroke();
+    ctx.strokeStyle = tendrilColor;
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(splitX, splitY);
+    ctx.quadraticCurveTo(splitX + side * 6, splitY + 16, subTipX, subTipY);
+    ctx.stroke();
 
-  // Glowing night blossoms & tiny banyan leaves along the hanging vines
-  const blossoms = [
-    { x: p0.x, y: p0.y, r: 2.8 },
-    { x: p1.x, y: p1.y, r: 3.1 },
-    { x: p2.x, y: p2.y, r: 2.9 },
-    { x: span * 0.77 + swayL3 * 1.1, y: dropTopL + (isMobile ? 54 : 68), r: 2.5 },
-    { x: p3.x, y: p3.y, r: 2.9 },
-    { x: p4.x, y: p4.y, r: 3.1 },
-    { x: p5.x, y: p5.y, r: 2.8 },
-    { x: width - span * 0.73 + swayR1 * 1.1, y: dropTopR + (isMobile ? 56 : 70), r: 2.5 },
-  ];
-
-  for (let i = 0; i < blossoms.length; i++) {
-    const b = blossoms[i];
-    const glow = 0.6 + 0.4 * Math.sin(timeSec * 1.65 + i * 1.3);
+    // Glowing moonlit bud/leaf on the dangling tips
+    const glow = 0.6 + 0.4 * Math.sin(timeSec * 1.5 + i * 1.2);
     ctx.fillStyle =
       i % 2 === 0
         ? `rgba(244, 169, 186, ${alpha * glow})`
         : `rgba(247, 215, 148, ${alpha * glow})`;
     ctx.beginPath();
-    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+    ctx.arc(tipX, tipY, 2.7, 0, Math.PI * 2);
     ctx.fill();
+
+    ctx.fillStyle = `rgba(252, 227, 236, ${alpha * 0.72 * glow})`;
+    ctx.beginPath();
+    ctx.arc(subTipX, subTipY, 1.9, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Perch on the flexible lower third of the hanging root
+    perches.push({
+      x: anchorX + tipSway * 0.82,
+      y: tipY - 8,
+      isHangingTip: true,
+    });
   }
 
   ctx.restore();
-  return [p0, p1, p2, p3, p4, p5];
+  return perches;
 }
 
 /**
@@ -777,9 +701,6 @@ export function drawBabyMonkey(
   ctx.translate(cx, cy + yOffset + bob * scale);
   ctx.scale(direction * scale, scale);
   ctx.rotate(swingAngle);
-
-  ctx.shadowColor = `rgba(244, 169, 186, ${alpha * 0.6})`;
-  ctx.shadowBlur = 12;
 
   const bodyGrad = ctx.createLinearGradient(-12, -14, 12, 12);
   bodyGrad.addColorStop(0, `rgba(247, 215, 148, ${alpha * 0.96})`);

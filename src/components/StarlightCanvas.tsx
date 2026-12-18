@@ -25,6 +25,7 @@ interface StarlightCanvasProps {
   energyRef: React.MutableRefObject<AudioEnergy>;
   heartBurstSignal: number;
   burstPoint?: HeartBurstPoint | null;
+  onSkyTap?: () => void;
 }
 
 interface StarParticle {
@@ -221,10 +222,12 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
   energyRef,
   heartBurstSignal,
   burstPoint,
+  onSkyTap,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const actRef = useRef<ActId>(act);
   const isPlayingRef = useRef<boolean>(isPlaying);
+  const onSkyTapRef = useRef<(() => void) | undefined>(onSkyTap);
   const sparksRef = useRef<TrailSpark[]>([]);
   const heartWavesRef = useRef<HeartPulseWave[]>([]);
   const heartsRef = useRef<FloatingHeart[]>([]);
@@ -243,6 +246,10 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
   useEffect(() => {
     isPlayingRef.current = isPlaying;
   }, [isPlaying]);
+
+  useEffect(() => {
+    onSkyTapRef.current = onSkyTap;
+  }, [onSkyTap]);
 
   const spawnHeartbeatAt = (cx: number, cy: number, large = false) => {
     const tint = ACT_META[actRef.current].particleTint;
@@ -453,6 +460,7 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
     const onPointerDown = (e: PointerEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && target.closest('button, input, a, textarea, select')) return;
+      onSkyTapRef.current?.();
       spawnHeartbeatAt(e.clientX, e.clientY, false);
 
       // Leave a persistent twinkling heart-star where she tapped
@@ -768,13 +776,13 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
         const progress = ht.life / ht.maxLife;
         const alpha = progress < 0.15 ? (progress / 0.15) * 0.82 : (1 - progress) * 0.82;
         const [hr, hg, hb] = hexToRgb(ht.color);
-        ctx.save();
-        ctx.fillStyle = `rgba(${hr}, ${hg}, ${hb}, ${alpha})`;
-        ctx.shadowColor = `rgba(${hr}, ${hg}, ${hb}, 0.5)`;
-        ctx.shadowBlur = 10;
-        drawHeartPath(ctx, ht.x, ht.y - ht.size / 2, ht.size * (0.9 + progress * 0.28));
+        const hSize = ht.size * (0.9 + progress * 0.28);
+        ctx.fillStyle = `rgba(${hr}, ${hg}, ${hb}, ${alpha * 0.24})`;
+        drawHeartPath(ctx, ht.x, ht.y - hSize * 0.65, hSize * 1.32);
         ctx.fill();
-        ctx.restore();
+        ctx.fillStyle = `rgba(${hr}, ${hg}, ${hb}, ${alpha})`;
+        drawHeartPath(ctx, ht.x, ht.y - hSize / 2, hSize);
+        ctx.fill();
       }
 
       // Celestial Deer, Elephant, Panda & Lovebird families gliding randomly across the sky
@@ -1061,13 +1069,13 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
         const p = fh.life / fh.maxLife;
         const alpha = p < 0.12 ? (p / 0.12) * 0.85 : (1 - p) * 0.85;
         const [fhr, fhg, fhb] = hexToRgb(fh.color);
-        ctx.save();
-        ctx.fillStyle = `rgba(${fhr}, ${fhg}, ${fhb}, ${alpha})`;
-        ctx.shadowColor = `rgba(${fhr}, ${fhg}, ${fhb}, 0.6)`;
-        ctx.shadowBlur = 8;
-        drawHeartPath(ctx, fh.x, fh.y - fh.size / 2, fh.size * (0.9 + p * 0.25));
+        const fhSize = fh.size * (0.9 + p * 0.25);
+        ctx.fillStyle = `rgba(${fhr}, ${fhg}, ${fhb}, ${alpha * 0.22})`;
+        drawHeartPath(ctx, fh.x, fh.y - fhSize * 0.65, fhSize * 1.35);
         ctx.fill();
-        ctx.restore();
+        ctx.fillStyle = `rgba(${fhr}, ${fhg}, ${fhb}, ${alpha})`;
+        drawHeartPath(ctx, fh.x, fh.y - fhSize / 2, fhSize);
+        ctx.fill();
       }
 
       // Persistent twinkling heart-stars placed by her taps
@@ -1077,13 +1085,13 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
         const pulse = 0.52 + 0.48 * Math.sin(t * 2.4 + ph.phase);
         const alpha = 0.32 + pulse * 0.48 + energy.overall * 0.2;
         const [phr, phg, phb] = hexToRgb(ph.color);
-        ctx.save();
-        ctx.fillStyle = `rgba(${phr}, ${phg}, ${phb}, ${Math.min(0.95, alpha)})`;
-        ctx.shadowColor = `rgba(${phr}, ${phg}, ${phb}, 0.65)`;
-        ctx.shadowBlur = 10 + pulse * 6;
-        drawHeartPath(ctx, px, py - ph.size / 2, ph.size * (0.9 + pulse * 0.16));
+        const phSize = ph.size * (0.9 + pulse * 0.16);
+        ctx.fillStyle = `rgba(${phr}, ${phg}, ${phb}, ${Math.min(0.3, alpha * 0.28)})`;
+        drawHeartPath(ctx, px, py - phSize * 0.72, phSize * 1.45);
         ctx.fill();
-        ctx.restore();
+        ctx.fillStyle = `rgba(${phr}, ${phg}, ${phb}, ${Math.min(0.95, alpha)})`;
+        drawHeartPath(ctx, px, py - phSize / 2, phSize);
+        ctx.fill();
       }
 
       // Expanding glowing heart-shaped pulse outlines (replaces circular waves!)
@@ -1096,14 +1104,10 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
           continue;
         }
         const [hwr, hwg, hwb] = hexToRgb(hw.color);
-        ctx.save();
         ctx.strokeStyle = `rgba(${hwr}, ${hwg}, ${hwb}, ${hw.alpha})`;
         ctx.lineWidth = 1.4;
-        ctx.shadowColor = `rgba(${hwr}, ${hwg}, ${hwb}, 0.4)`;
-        ctx.shadowBlur = 8;
         drawHeartPath(ctx, hw.x, hw.y - hw.size / 2, hw.size);
         ctx.stroke();
-        ctx.restore();
       }
 
       // Grand Center Heart Bloom (triggers every 3rd click + special moments)
@@ -1155,37 +1159,34 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
             const rAlpha = (1 - rp / 0.85) * 0.68;
             const rSize = (width < 640 ? 74 : 96) + rp * (width < 640 ? 185 : 240);
             const [rr, rg, rb] = ringColors[rIdx];
-            ctx.save();
             ctx.strokeStyle = `rgba(${rr}, ${rg}, ${rb}, ${rAlpha})`;
             ctx.lineWidth = 2.1 - rp * 1.2;
-            ctx.shadowColor = `rgba(${rr}, ${rg}, ${rb}, 0.55)`;
-            ctx.shadowBlur = 12;
             drawHeartPath(ctx, gh.x, gh.y - rSize / 2, rSize);
             ctx.stroke();
-            ctx.restore();
           }
         }
 
-        // 3. Central luminous filled rose-gold heart with pearl rim
-        ctx.save();
+        // 3. Central luminous filled rose-gold heart with pearl rim & soft outer layer
+        ctx.strokeStyle = `rgba(244, 169, 186, ${0.24 * fade})`;
+        ctx.lineWidth = 8;
+        drawHeartPath(ctx, gh.x, gh.y - baseHeartSize / 2, baseHeartSize);
+        ctx.stroke();
+
         const heartGrad = ctx.createLinearGradient(
           gh.x - baseHeartSize * 0.5,
           gh.y - baseHeartSize * 0.5,
           gh.x + baseHeartSize * 0.5,
           gh.y + baseHeartSize * 0.5
         );
-        heartGrad.addColorStop(0, `rgba(244, 169, 186, ${0.42 * fade})`);
-        heartGrad.addColorStop(0.55, `rgba(232, 184, 109, ${0.32 * fade})`);
-        heartGrad.addColorStop(1, `rgba(252, 227, 236, ${0.38 * fade})`);
+        heartGrad.addColorStop(0, `rgba(244, 169, 186, ${0.44 * fade})`);
+        heartGrad.addColorStop(0.55, `rgba(232, 184, 109, ${0.34 * fade})`);
+        heartGrad.addColorStop(1, `rgba(252, 227, 236, ${0.40 * fade})`);
         ctx.fillStyle = heartGrad;
-        ctx.strokeStyle = `rgba(255, 244, 248, ${0.75 * fade})`;
+        ctx.strokeStyle = `rgba(255, 244, 248, ${0.8 * fade})`;
         ctx.lineWidth = 2.0;
-        ctx.shadowColor = `rgba(244, 169, 186, ${0.75 * fade})`;
-        ctx.shadowBlur = 24;
         drawHeartPath(ctx, gh.x, gh.y - baseHeartSize / 2, baseHeartSize);
         ctx.fill();
         ctx.stroke();
-        ctx.restore();
 
         // 4. Orbiting 4-point diamond star glints around the grand heart curve
         const glintScale = (baseHeartSize / 34) * 1.08;
@@ -1201,16 +1202,12 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
           const gx = gh.x + hx * glintScale;
           const gy = gh.y + hy * glintScale;
           const glintRadius = (g % 2 === 0 ? 5.5 : 3.6) * (0.7 + 0.5 * Math.sin(p * 12 + g));
-          ctx.save();
           ctx.fillStyle =
             g % 2 === 0
               ? `rgba(255, 248, 238, ${0.9 * fade})`
               : `rgba(247, 215, 148, ${0.88 * fade})`;
-          ctx.shadowColor = 'rgba(247, 215, 148, 0.8)';
-          ctx.shadowBlur = 10;
           drawFourPointStar(ctx, gx, gy, glintRadius);
           ctx.fill();
-          ctx.restore();
         }
 
         // 5. Glowing romantic vow shimmer inside the grand heart bloom
@@ -1218,9 +1215,9 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
         ctx.font = `600 ${width < 640 ? 22 : 28}px "Noto Sans Tamil", Caveat, cursive`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
+        ctx.fillStyle = `rgba(244, 169, 186, ${0.35 * fade})`;
+        ctx.fillText(gh.vowText, gh.x, gh.y - 3);
         ctx.fillStyle = `rgba(255, 247, 250, ${0.96 * fade})`;
-        ctx.shadowColor = 'rgba(244, 169, 186, 0.85)';
-        ctx.shadowBlur = 14;
         ctx.fillText(gh.vowText, gh.x, gh.y - 4);
         ctx.restore();
       }
@@ -1240,8 +1237,6 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
         ctx.font = '600 17px "Noto Sans Tamil", Caveat, cursive';
         ctx.textAlign = 'center';
         ctx.fillStyle = `rgba(252, 227, 236, ${alpha})`;
-        ctx.shadowColor = 'rgba(244, 169, 186, 0.55)';
-        ctx.shadowBlur = 8;
         ctx.fillText(w.text, w.x, w.y);
         ctx.restore();
       }

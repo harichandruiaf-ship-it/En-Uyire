@@ -107,13 +107,17 @@ export function useAudioEngine(audioSrc: string) {
 
   useEffect(() => {
     let lastTimeSync = 0;
+    let lastReportedTime = -1;
     let zeroEnergyFrames = 0;
 
     const tick = (now: number) => {
       const audio = audioRef.current;
-      if (audio) {
-        if (now - lastTimeSync > 32) {
-          setCurrentTime(audio.currentTime);
+      if (audio && isPlaying) {
+        if (now - lastTimeSync > 125) {
+          if (Math.abs(audio.currentTime - lastReportedTime) >= 0.08) {
+            lastReportedTime = audio.currentTime;
+            setCurrentTime(audio.currentTime);
+          }
           lastTimeSync = now;
         }
       }
