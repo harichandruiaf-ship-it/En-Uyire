@@ -491,28 +491,39 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
     ];
     const footCooldowns: Record<string, number> = {};
 
+    const perchImpulses = [0, 0, 0, 0, 0, 0];
+    const perchVelocities = [0, 0, 0, 0, 0, 0];
+
     const monkeys: SkyMonkey[] = [
       {
         id: 'monkey-1',
-        scale: 0.92,
-        fromPerch: 0,
-        toPerch: 1,
+        scale: 0.9,
+        fromPerch: 1,
+        toPerch: 2,
         jumpProgress: 0,
+        jumpSpeed: 0.018,
         isJumping: false,
-        waitFrames: 55,
+        isHanging: true,
+        waitFrames: 45,
         idlePhase: 0,
+        idleSpeed: 0.075,
         arcHeight: 42,
+        facing: 1,
       },
       {
         id: 'monkey-2',
-        scale: 0.78,
-        fromPerch: 3,
-        toPerch: 2,
+        scale: 0.76,
+        fromPerch: 4,
+        toPerch: 3,
         jumpProgress: 0,
+        jumpSpeed: 0.022,
         isJumping: false,
-        waitFrames: 115,
-        idlePhase: 2.1,
+        isHanging: false,
+        waitFrames: 95,
+        idlePhase: 2.4,
+        idleSpeed: 0.092,
         arcHeight: 48,
+        facing: -1,
       },
     ];
 
@@ -828,38 +839,52 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
         }
       }
 
-      // Top blossom branches (kilai) & baby monkeys jumping playfully here and there
+      // Hanging Aalamaram / Banyan boughs (kilai) & baby monkeys with organic random motions
+      for (let i = 0; i < perchImpulses.length; i++) {
+        // Gentle damped spring physics when monkeys push off or land on a hanging vine
+        perchVelocities[i] += -perchImpulses[i] * 0.06;
+        perchVelocities[i] *= 0.92;
+        perchImpulses[i] += perchVelocities[i];
+      }
+
       const branchAlpha = isPlayingRef.current ? 0.56 + energy.overall * 0.14 : 0.45;
-      const perches = drawTopSkyBranches(ctx, width, height, t, branchAlpha);
+      const perches = drawTopSkyBranches(ctx, width, height, t, branchAlpha, perchImpulses);
       const monkeyScaleBase = width < 640 ? 0.78 : 1.0;
 
       for (const mk of monkeys) {
-        mk.idlePhase += 0.085;
+        mk.idlePhase += mk.idleSpeed;
         const pFrom = perches[mk.fromPerch] || perches[0];
         const pTo = perches[mk.toPerch] || perches[1];
 
         let mx = pFrom.x;
         let my = pFrom.y;
-        let dir: 1 | -1 = pTo.x >= pFrom.x ? 1 : -1;
+        let dir: 1 | -1 = mk.facing;
 
         if (mk.isJumping) {
-          const distFactor = Math.abs(pTo.x - pFrom.x) / Math.max(1, width);
-          const stepSpeed = distFactor > 0.35 ? 0.015 : 0.028;
-          mk.jumpProgress += stepSpeed;
+          dir = pTo.x >= pFrom.x ? 1 : -1;
+          mk.jumpProgress += mk.jumpSpeed;
 
           if (mk.jumpProgress >= 1) {
             mk.isJumping = false;
             mk.jumpProgress = 0;
             mk.fromPerch = mk.toPerch;
-            mk.waitFrames = 55 + Math.floor(Math.random() * 95);
+            // Randomly decide whether to hang beneath a hanging tip or perch on top
+            const landedPerch = perches[mk.fromPerch];
+            mk.isHanging = landedPerch?.isHangingTip ? Math.random() > 0.35 : false;
+            mk.waitFrames = 32 + Math.floor(Math.random() * 115);
+            mk.idleSpeed = 0.065 + Math.random() * 0.045;
+            mk.facing = Math.random() > 0.4 ? dir : (dir === 1 ? -1 : 1);
             mx = pTo.x;
             my = pTo.y;
 
-            // Leave a cute landing heart on the branch
+            // Gentle vine bounce on landing
+            perchVelocities[mk.fromPerch] += dir * (1.8 + Math.random() * 1.4);
+
+            // Leave a landing heart on the hanging vine
             footstepHeartsRef.current.push({
               x: mx,
-              y: my - 4,
-              vy: -0.24,
+              y: my + (mk.isHanging ? 12 : -4),
+              vy: -0.22,
               size: 7.2 * monkeyScaleBase,
               life: 0,
               maxLife: 120,
@@ -868,7 +893,7 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
             for (let s = 0; s < 3; s++) {
               sparksRef.current.push({
                 x: mx,
-                y: my - 2,
+                y: my,
                 vx: (Math.random() - 0.5) * 1.1,
                 vy: -0.35 - Math.random() * 0.5,
                 life: 0,
@@ -886,23 +911,37 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
           }
         } else {
           mk.waitFrames -= 1;
-          dir = mk.fromPerch < 2 ? 1 : -1;
+          // Occasionally glance the other way while resting/hanging
+          if (mk.waitFrames === 35 && Math.random() > 0.45) {
+            mk.facing = mk.facing === 1 ? -1 : 1;
+          }
           if (mk.waitFrames <= 0) {
-            // Pick another branch perch randomly (hop locally or leap across!)
-            const candidates = [0, 1, 2, 3].filter((idx) => idx !== mk.fromPerch);
+            // Randomly pick next perch (local vine hop or wide leap across the sky)
+            const candidates = [0, 1, 2, 3, 4, 5].filter((idx) => idx !== mk.fromPerch);
             const nextPerch = candidates[Math.floor(Math.random() * candidates.length)];
             mk.toPerch = nextPerch;
-            const crossSky = Math.abs(nextPerch - mk.fromPerch) >= 2 && (mk.fromPerch < 2 !== nextPerch < 2);
-            mk.arcHeight = crossSky
-              ? (width < 640 ? 44 : 62)
-              : (24 + Math.random() * 18);
+            const pTarget = perches[nextPerch];
+            const distRatio = Math.abs(pTarget.x - pFrom.x) / Math.max(1, width);
+
+            mk.jumpSpeed =
+              distRatio > 0.4
+                ? 0.013 + Math.random() * 0.005
+                : 0.022 + Math.random() * 0.012;
+            mk.arcHeight =
+              distRatio > 0.4
+                ? (width < 640 ? 44 : 66) + Math.random() * 18
+                : 18 + Math.random() * 24;
             mk.isJumping = true;
             mk.jumpProgress = 0;
 
-            // Leave a takeoff heart right as the baby monkey jumps!
+            // Push off the vine smoothly
+            const pushDir = pTarget.x >= pFrom.x ? -1 : 1;
+            perchVelocities[mk.fromPerch] += pushDir * (2.0 + Math.random() * 1.5);
+
+            // Leave a takeoff heart right as the baby monkey jumps
             footstepHeartsRef.current.push({
               x: pFrom.x,
-              y: pFrom.y - 4,
+              y: pFrom.y + (mk.isHanging ? 12 : -4),
               vy: -0.22,
               size: 6.4 * monkeyScaleBase,
               life: 0,
@@ -919,6 +958,7 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
           dir,
           mk.scale * monkeyScaleBase,
           mk.isJumping,
+          mk.isHanging,
           mk.jumpProgress,
           mk.idlePhase,
           animalAlpha * 1.05
