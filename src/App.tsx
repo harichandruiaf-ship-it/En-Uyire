@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import {
   DedicationConfig,
@@ -48,6 +48,7 @@ export function App() {
   const [letterOpen, setLetterOpen] = useState(false);
   const [heartBurstSignal, setHeartBurstSignal] = useState(0);
   const [heartsGiven, setHeartsGiven] = useState(0);
+  const heartsCountRef = useRef(0);
 
   const {
     isPlaying,
@@ -84,7 +85,15 @@ export function App() {
   }, []);
 
   const handleHeartGiven = useCallback(() => {
-    setHeartsGiven((c) => c + 1);
+    heartsCountRef.current += 1;
+    const next = heartsCountRef.current;
+    setHeartsGiven(next);
+    if (next % 3 === 0) {
+      setHeartBurstSignal((n) => n + 1);
+      if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+        navigator.vibrate?.([22, 40, 28, 40, 36]);
+      }
+    }
   }, []);
 
   const handleOpenExperienceFromPoster = () => {
