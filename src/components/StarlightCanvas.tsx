@@ -5,9 +5,12 @@ import {
   drawArticulatedDeer,
   drawArticulatedElephant,
   drawArticulatedPanda,
+  drawBabyMonkey,
   drawSkyLovebird,
+  drawTopSkyBranches,
   FootPoint,
   SkyHerd,
+  SkyMonkey,
 } from '../utils/skyAnimals';
 
 export interface HeartBurstPoint {
@@ -488,6 +491,31 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
     ];
     const footCooldowns: Record<string, number> = {};
 
+    const monkeys: SkyMonkey[] = [
+      {
+        id: 'monkey-1',
+        scale: 0.92,
+        fromPerch: 0,
+        toPerch: 1,
+        jumpProgress: 0,
+        isJumping: false,
+        waitFrames: 55,
+        idlePhase: 0,
+        arcHeight: 42,
+      },
+      {
+        id: 'monkey-2',
+        scale: 0.78,
+        fromPerch: 3,
+        toPerch: 2,
+        jumpProgress: 0,
+        isJumping: false,
+        waitFrames: 115,
+        idlePhase: 2.1,
+        arcHeight: 48,
+      },
+    ];
+
     let rafId = 0;
 
     const render = (timeMs: number) => {
@@ -798,6 +826,103 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
             });
           }
         }
+      }
+
+      // Top blossom branches (kilai) & baby monkeys jumping playfully here and there
+      const branchAlpha = isPlayingRef.current ? 0.56 + energy.overall * 0.14 : 0.45;
+      const perches = drawTopSkyBranches(ctx, width, height, t, branchAlpha);
+      const monkeyScaleBase = width < 640 ? 0.78 : 1.0;
+
+      for (const mk of monkeys) {
+        mk.idlePhase += 0.085;
+        const pFrom = perches[mk.fromPerch] || perches[0];
+        const pTo = perches[mk.toPerch] || perches[1];
+
+        let mx = pFrom.x;
+        let my = pFrom.y;
+        let dir: 1 | -1 = pTo.x >= pFrom.x ? 1 : -1;
+
+        if (mk.isJumping) {
+          const distFactor = Math.abs(pTo.x - pFrom.x) / Math.max(1, width);
+          const stepSpeed = distFactor > 0.35 ? 0.015 : 0.028;
+          mk.jumpProgress += stepSpeed;
+
+          if (mk.jumpProgress >= 1) {
+            mk.isJumping = false;
+            mk.jumpProgress = 0;
+            mk.fromPerch = mk.toPerch;
+            mk.waitFrames = 55 + Math.floor(Math.random() * 95);
+            mx = pTo.x;
+            my = pTo.y;
+
+            // Leave a cute landing heart on the branch
+            footstepHeartsRef.current.push({
+              x: mx,
+              y: my - 4,
+              vy: -0.24,
+              size: 7.2 * monkeyScaleBase,
+              life: 0,
+              maxLife: 120,
+              color: '#F4A9BA',
+            });
+            for (let s = 0; s < 3; s++) {
+              sparksRef.current.push({
+                x: mx,
+                y: my - 2,
+                vx: (Math.random() - 0.5) * 1.1,
+                vy: -0.35 - Math.random() * 0.5,
+                life: 0,
+                maxLife: 34,
+                size: 1.5,
+                color: '#F7D794',
+              });
+            }
+          } else {
+            const p = mk.jumpProgress;
+            const ease = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+            mx = pFrom.x + (pTo.x - pFrom.x) * ease;
+            const linearY = pFrom.y + (pTo.y - pFrom.y) * ease;
+            my = linearY - Math.sin(p * Math.PI) * mk.arcHeight;
+          }
+        } else {
+          mk.waitFrames -= 1;
+          dir = mk.fromPerch < 2 ? 1 : -1;
+          if (mk.waitFrames <= 0) {
+            // Pick another branch perch randomly (hop locally or leap across!)
+            const candidates = [0, 1, 2, 3].filter((idx) => idx !== mk.fromPerch);
+            const nextPerch = candidates[Math.floor(Math.random() * candidates.length)];
+            mk.toPerch = nextPerch;
+            const crossSky = Math.abs(nextPerch - mk.fromPerch) >= 2 && (mk.fromPerch < 2 !== nextPerch < 2);
+            mk.arcHeight = crossSky
+              ? (width < 640 ? 44 : 62)
+              : (24 + Math.random() * 18);
+            mk.isJumping = true;
+            mk.jumpProgress = 0;
+
+            // Leave a takeoff heart right as the baby monkey jumps!
+            footstepHeartsRef.current.push({
+              x: pFrom.x,
+              y: pFrom.y - 4,
+              vy: -0.22,
+              size: 6.4 * monkeyScaleBase,
+              life: 0,
+              maxLife: 115,
+              color: '#F7D794',
+            });
+          }
+        }
+
+        drawBabyMonkey(
+          ctx,
+          mx,
+          my,
+          dir,
+          mk.scale * monkeyScaleBase,
+          mk.isJumping,
+          mk.jumpProgress,
+          mk.idlePhase,
+          animalAlpha * 1.05
+        );
       }
 
       // Heart-shaped footsteps left behind by running deer & elephants

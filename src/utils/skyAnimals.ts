@@ -504,3 +504,247 @@ export function drawSkyLovebird(
   }
   return null;
 }
+
+export interface BranchPerch {
+  x: number;
+  y: number;
+}
+
+export interface SkyMonkey {
+  id: string;
+  scale: number;
+  fromPerch: number;
+  toPerch: number;
+  jumpProgress: number; // 0..1 when leaping
+  isJumping: boolean;
+  waitFrames: number;
+  idlePhase: number;
+  arcHeight: number;
+}
+
+/**
+ * Draws delicate, moonlit blossom branches (kilai) framing the top left and top right sky,
+ * returning perch coordinates where baby monkeys rest, swing, and leap.
+ */
+export function drawTopSkyBranches(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  timeSec: number,
+  alpha: number
+): BranchPerch[] {
+  const swayL = Math.sin(timeSec * 0.75) * 2.5;
+  const swayR = Math.cos(timeSec * 0.68) * 2.5;
+
+  const baseTopL = Math.max(68, height * 0.088);
+  const baseTopR = Math.max(76, height * 0.105);
+  const span = width < 640 ? width * 0.28 : Math.min(width * 0.24, 290);
+
+  const lTipX = span;
+  const lTipY = baseTopL + 16 + swayL;
+  const lMidX = span * 0.52;
+  const lMidY = baseTopL + 5 + swayL * 0.5;
+
+  const rTipX = width - span;
+  const rTipY = baseTopR + 14 + swayR;
+  const rMidX = width - span * 0.5;
+  const rMidY = baseTopR + 4 + swayR * 0.5;
+
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  const branchColor = `rgba(186, 134, 168, ${alpha * 0.72})`;
+  const highlightColor = `rgba(244, 169, 186, ${alpha * 0.5})`;
+
+  ctx.shadowColor = `rgba(244, 169, 186, ${alpha * 0.35})`;
+  ctx.shadowBlur = 10;
+
+  // Left main bough
+  ctx.strokeStyle = branchColor;
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.moveTo(-6, baseTopL - 10);
+  ctx.quadraticCurveTo(span * 0.45, baseTopL + 8, lTipX, lTipY);
+  ctx.stroke();
+
+  // Left secondary twig
+  ctx.lineWidth = 2.0;
+  ctx.beginPath();
+  ctx.moveTo(span * 0.38, baseTopL + 3);
+  ctx.quadraticCurveTo(span * 0.58, baseTopL - 10, span * 0.76, baseTopL - 4 + swayL * 0.6);
+  ctx.stroke();
+
+  // Right main bough
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.moveTo(width + 6, baseTopR - 12);
+  ctx.quadraticCurveTo(width - span * 0.44, baseTopR + 8, rTipX, rTipY);
+  ctx.stroke();
+
+  // Right secondary twig
+  ctx.lineWidth = 2.0;
+  ctx.beginPath();
+  ctx.moveTo(width - span * 0.36, baseTopR + 3);
+  ctx.quadraticCurveTo(width - span * 0.58, baseTopR - 11, width - span * 0.74, baseTopR - 5 + swayR * 0.6);
+  ctx.stroke();
+
+  // Delicate moonlit blossoms along the twigs
+  const blossoms = [
+    { x: lTipX - 4, y: lTipY - 2, r: 3.1 },
+    { x: span * 0.76, y: baseTopL - 4 + swayL * 0.6, r: 2.8 },
+    { x: span * 0.25, y: baseTopL - 3, r: 2.6 },
+    { x: lMidX + 8, y: lMidY + 3, r: 2.4 },
+    { x: rTipX + 4, y: rTipY - 2, r: 3.1 },
+    { x: width - span * 0.74, y: baseTopR - 5 + swayR * 0.6, r: 2.8 },
+    { x: width - span * 0.24, y: baseTopR - 4, r: 2.6 },
+    { x: rMidX - 8, y: rMidY + 3, r: 2.4 },
+  ];
+
+  for (let i = 0; i < blossoms.length; i++) {
+    const b = blossoms[i];
+    const glow = 0.65 + 0.35 * Math.sin(timeSec * 1.8 + i);
+    ctx.fillStyle = i % 2 === 0 ? `rgba(244, 169, 186, ${alpha * glow})` : `rgba(247, 215, 148, ${alpha * glow})`;
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Soft golden rim highlight
+  ctx.strokeStyle = highlightColor;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(-4, baseTopL - 11);
+  ctx.quadraticCurveTo(span * 0.45, baseTopL + 6.5, lTipX, lTipY - 1);
+  ctx.moveTo(width + 4, baseTopR - 13);
+  ctx.quadraticCurveTo(width - span * 0.44, baseTopR + 6.5, rTipX, rTipY - 1);
+  ctx.stroke();
+
+  ctx.restore();
+
+  return [
+    { x: lMidX, y: lMidY },
+    { x: lTipX - 6, y: lTipY },
+    { x: rTipX + 6, y: rTipY },
+    { x: rMidX, y: rMidY },
+  ];
+}
+
+/**
+ * Draws an adorable Baby Monkey either perched on a branch or mid-leap across the sky.
+ */
+export function drawBabyMonkey(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  direction: 1 | -1,
+  scale: number,
+  isJumping: boolean,
+  jumpProgress: number,
+  idlePhase: number,
+  alpha: number
+) {
+  const bob = isJumping ? 0 : Math.sin(idlePhase) * 1.8;
+  const tailCurl = isJumping
+    ? Math.sin(jumpProgress * Math.PI) * 8
+    : Math.sin(idlePhase * 1.2) * 5;
+  const bodyTilt = isJumping ? (0.5 - jumpProgress) * -0.55 : Math.sin(idlePhase * 0.8) * 0.06;
+
+  ctx.save();
+  // Anchor slightly above the branch when perched
+  ctx.translate(cx, cy - 11 * scale + bob * scale);
+  ctx.scale(direction * scale, scale);
+  ctx.rotate(bodyTilt);
+
+  ctx.shadowColor = `rgba(244, 169, 186, ${alpha * 0.6})`;
+  ctx.shadowBlur = 12;
+
+  const bodyGrad = ctx.createLinearGradient(-12, -14, 12, 12);
+  bodyGrad.addColorStop(0, `rgba(247, 215, 148, ${alpha * 0.96})`);
+  bodyGrad.addColorStop(0.55, `rgba(244, 169, 186, ${alpha * 0.95})`);
+  bodyGrad.addColorStop(1, `rgba(252, 227, 236, ${alpha})`);
+
+  // Expressive curly monkey tail
+  ctx.strokeStyle = `rgba(244, 169, 186, ${alpha * 0.92})`;
+  ctx.lineWidth = 2.4;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-6, 5);
+  ctx.bezierCurveTo(
+    -15,
+    4 - tailCurl * 0.4,
+    -21,
+    -8 - tailCurl * 0.7,
+    -14,
+    -15 - tailCurl * 0.5
+  );
+  ctx.bezierCurveTo(-9, -18 - tailCurl * 0.3, -11, -11 - tailCurl * 0.3, -14, -12 - tailCurl * 0.3);
+  ctx.stroke();
+
+  // Legs (tucked when perched, stretched playfully when jumping)
+  ctx.strokeStyle = `rgba(247, 215, 148, ${alpha * 0.9})`;
+  ctx.lineWidth = 3.1;
+  ctx.beginPath();
+  if (isJumping) {
+    ctx.moveTo(-5, 6);
+    ctx.quadraticCurveTo(-11, 13, -14, 11);
+    ctx.moveTo(-1, 7);
+    ctx.quadraticCurveTo(-5, 14, -8, 13);
+  } else {
+    ctx.moveTo(-4, 6);
+    ctx.quadraticCurveTo(-6, 11, -2, 12);
+    ctx.moveTo(1, 6);
+    ctx.quadraticCurveTo(3, 11, 6, 12);
+  }
+  ctx.stroke();
+
+  // Cute nimble torso
+  ctx.fillStyle = bodyGrad;
+  ctx.beginPath();
+  ctx.ellipse(0, 1, 7.2, 8.8, isJumping ? 0.35 : 0.12, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Playful reaching arms
+  ctx.strokeStyle = `rgba(252, 227, 236, ${alpha * 0.96})`;
+  ctx.lineWidth = 2.9;
+  ctx.beginPath();
+  if (isJumping) {
+    // Both arms reaching joyfully forward!
+    ctx.moveTo(4, -3);
+    ctx.quadraticCurveTo(11, -9, 15, -5);
+    ctx.moveTo(3, -1);
+    ctx.quadraticCurveTo(10, -4, 14, 1);
+  } else {
+    // Resting/hanging softly
+    ctx.moveTo(3, -2);
+    ctx.quadraticCurveTo(7, 4, 5, 11);
+    ctx.moveTo(-2, -2);
+    ctx.quadraticCurveTo(1, 5, 0, 11);
+  }
+  ctx.stroke();
+
+  // Cute Round Head + Ears
+  const hx = 4;
+  const hy = -10;
+  ctx.fillStyle = `rgba(244, 169, 186, ${alpha * 0.95})`;
+  // Big adorable monkey ears
+  ctx.beginPath();
+  ctx.arc(hx - 6.5, hy - 0.5, 3.3, 0, Math.PI * 2);
+  ctx.arc(hx + 5.5, hy - 1.2, 3.1, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Head
+  ctx.fillStyle = bodyGrad;
+  ctx.beginPath();
+  ctx.arc(hx, hy, 6.4, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Soft face highlight
+  ctx.fillStyle = `rgba(255, 244, 248, ${alpha * 0.85})`;
+  ctx.beginPath();
+  ctx.ellipse(hx + 2.2, hy + 1.4, 3.6, 2.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
