@@ -47,13 +47,13 @@ export const SealedEnvelope: React.FC<SealedEnvelopeProps> = ({
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      exit={{ opacity: 0, scale: 1.06, y: -10, filter: 'blur(12px)' }}
-      transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
+      exit={{ opacity: 0, scale: 1.04, y: -8 }}
+      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
       className="relative z-20 flex min-h-dvh w-full flex-col items-center justify-center px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(1.5rem,env(safe-area-inset-top))] sm:px-5 sm:py-10"
     >
       {/* Dreamy Blush & Rose-Gold Ambient Glow */}
       <div
-        className="pointer-events-none absolute left-1/2 top-1/2 h-[350px] w-[350px] -translate-x-1/2 -translate-y-1/2 rounded-full blur-[100px] sm:h-[460px] sm:w-[460px] sm:blur-[120px]"
+        className="pointer-events-none absolute left-1/2 top-1/2 h-[320px] w-[320px] -translate-x-1/2 -translate-y-1/2 rounded-full blur-[65px] sm:h-[420px] sm:w-[420px] sm:blur-[85px]"
         style={{
           background:
             'radial-gradient(circle, rgba(244,169,186,0.26) 0%, rgba(232,184,109,0.18) 50%, transparent 76%)',
@@ -62,10 +62,10 @@ export const SealedEnvelope: React.FC<SealedEnvelopeProps> = ({
 
       {/* Top Headphones Pill */}
       <motion.div
-        initial={{ opacity: 0, y: -8 }}
+        initial={{ opacity: 0, y: -6 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.1, duration: 0.7 }}
-        className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#f4a9ba]/30 bg-[#1a1124]/80 px-3.5 py-1.5 text-[11px] tracking-wide text-[#f9d8e0] shadow-lg backdrop-blur-md sm:mb-5 sm:text-xs"
+        transition={{ delay: 0.04, duration: 0.35 }}
+        className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#f4a9ba]/30 bg-[#1a1124]/85 px-3.5 py-1.5 text-[11px] tracking-wide text-[#f9d8e0] shadow-lg backdrop-blur-sm sm:mb-5 sm:text-xs"
       >
         <Headphones className="h-3.5 w-3.5 shrink-0 text-[#f4a9ba]" />
         <span>Put on your earphones · Turn up sound</span>
@@ -89,14 +89,14 @@ export const SealedEnvelope: React.FC<SealedEnvelopeProps> = ({
       {/* Main Tactile Rose-Velvet Keepsake Envelope */}
       <motion.form
         onSubmit={handleOpen}
-        initial={{ y: 26, opacity: 0, scale: 0.97 }}
+        initial={{ y: 18, opacity: 0, scale: 0.98 }}
         animate={{
-          y: isOpening ? -8 : 0,
+          y: isOpening ? -6 : 0,
           opacity: 1,
           scale: isOpening ? 1.02 : 1,
         }}
-        transition={{ duration: 0.85, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
-        className="relative w-full max-w-[23.5rem] overflow-hidden rounded-[2rem] border border-[#f4a9ba]/32 bg-gradient-to-b from-[#1d1328]/92 via-[#150f22]/94 to-[#0f0b19]/96 px-6 pb-8 pt-6 text-center shadow-[0_30px_85px_rgba(0,0,0,0.74),inset_0_1px_0_rgba(244,169,186,0.22)] backdrop-blur-2xl sm:max-w-md sm:px-9 sm:pb-9 sm:pt-7"
+        transition={{ duration: 0.42, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
+        className="relative w-full max-w-[23.5rem] overflow-hidden rounded-[2rem] border border-[#f4a9ba]/32 bg-gradient-to-b from-[#1d1328]/94 via-[#150f22]/96 to-[#0f0b19]/98 px-6 pb-8 pt-6 text-center shadow-[0_30px_85px_rgba(0,0,0,0.74),inset_0_1px_0_rgba(244,169,186,0.22)] backdrop-blur-md will-change-transform sm:max-w-md sm:px-9 sm:pb-9 sm:pt-7"
       >
         {/* Envelope Flap SVG geometry */}
         <svg

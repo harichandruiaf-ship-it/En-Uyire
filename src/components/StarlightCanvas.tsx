@@ -297,7 +297,9 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
 
     let width = window.innerWidth;
     let height = window.innerHeight;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = width < 640
+      ? Math.min(window.devicePixelRatio || 1, 1.5)
+      : Math.min(window.devicePixelRatio || 1, 2);
 
     const resize = () => {
       width = window.innerWidth;
@@ -536,8 +538,11 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
     ];
 
     let rafId = 0;
+    let lastTimeMs = 0;
 
     const render = (timeMs: number) => {
+      const dt = lastTimeMs > 0 ? Math.min(2.2, Math.max(0.4, (timeMs - lastTimeMs) / 16.667)) : 1;
+      lastTimeMs = timeMs;
       const t = timeMs * 0.001;
       const currentAct = actRef.current;
       const meta = ACT_META[currentAct];
@@ -596,7 +601,7 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
 
       // Floating stars & warm bokeh
       for (const star of stars) {
-        const boost = 1 + energy.overall * 1.4;
+        const boost = (1.15 + energy.overall * 1.45) * dt;
         star.x += star.vx * boost;
         star.y += star.vy * boost;
 
@@ -607,29 +612,24 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
         if (star.x < -20) star.x = width + 20;
         if (star.x > width + 20) star.x = -20;
 
-        const twinkle = 0.55 + 0.45 * Math.sin(t * 1.8 + star.phase);
+        const twinkle = 0.55 + 0.45 * Math.sin(t * 2.0 + star.phase);
         const alpha =
           star.alpha *
           twinkle *
-          (star.isBokeh ? 0.26 + energy.bass * 0.35 : 0.75 + energy.treble * 0.35);
+          (star.isBokeh ? 0.24 + energy.bass * 0.35 : 0.75 + energy.treble * 0.35);
 
         if (star.isBokeh) {
-          const grad = ctx.createRadialGradient(
-            star.x,
-            star.y,
-            0,
-            star.x,
-            star.y,
-            star.radius * (1 + energy.bass * 0.5)
-          );
-          grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${alpha})`);
-          grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
-          ctx.fillStyle = grad;
+          const br = star.radius * (1 + energy.bass * 0.5);
+          ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${(alpha * 0.32).toFixed(3)})`;
           ctx.beginPath();
-          ctx.arc(star.x, star.y, star.radius * (1 + energy.bass * 0.5), 0, Math.PI * 2);
+          ctx.arc(star.x, star.y, br, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${(alpha * 0.65).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(star.x, star.y, br * 0.46, 0, Math.PI * 2);
           ctx.fill();
         } else {
-          ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${Math.min(1, alpha)})`;
+          ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${Math.min(1, alpha).toFixed(3)})`;
           ctx.beginPath();
           ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
           ctx.fill();
@@ -638,9 +638,9 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
 
       // Drifting soft rose-gold & sakura petals
       for (const petal of petals) {
-        petal.x += petal.vx + Math.sin(t * 0.9 + petal.swayPhase) * 0.28;
-        petal.y += petal.vy * (1 + energy.overall * 0.4);
-        petal.angle += petal.spin;
+        petal.x += (petal.vx + Math.sin(t * 0.9 + petal.swayPhase) * 0.3) * 1.15 * dt;
+        petal.y += petal.vy * (1.15 + energy.overall * 0.4) * dt;
+        petal.angle += petal.spin * 1.15 * dt;
 
         if (petal.y > height + 16) {
           petal.y = -16;
@@ -663,9 +663,9 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
       // Pointer & heart-burst sparks
       for (let i = sparksRef.current.length - 1; i >= 0; i--) {
         const sp = sparksRef.current[i];
-        sp.life += 1;
-        sp.x += sp.vx;
-        sp.y += sp.vy;
+        sp.life += 1.18 * dt;
+        sp.x += sp.vx * 1.18 * dt;
+        sp.y += sp.vy * 1.18 * dt;
         if (sp.life >= sp.maxLife) {
           sparksRef.current.splice(i, 1);
           continue;
@@ -673,7 +673,7 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
         const progress = sp.life / sp.maxLife;
         const alpha = (1 - progress) * 0.88;
         const [sr, sg, sb] = hexToRgb(sp.color);
-        ctx.fillStyle = `rgba(${sr}, ${sg}, ${sb}, ${alpha})`;
+        ctx.fillStyle = `rgba(${sr}, ${sg}, ${sb}, ${alpha.toFixed(3)})`;
         ctx.beginPath();
         ctx.arc(sp.x, sp.y, sp.size * (1 - progress * 0.4), 0, Math.PI * 2);
         ctx.fill();
@@ -682,9 +682,9 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
       // Floating hearts
       for (let i = heartsRef.current.length - 1; i >= 0; i--) {
         const ht = heartsRef.current[i];
-        ht.life += 1;
-        ht.x += ht.vx + Math.sin(t * 2.5 + ht.swayPhase) * 0.45;
-        ht.y += ht.vy;
+        ht.life += 1.18 * dt;
+        ht.x += (ht.vx + Math.sin(t * 2.5 + ht.swayPhase) * 0.45) * 1.18 * dt;
+        ht.y += ht.vy * 1.2 * dt;
         if (ht.life >= ht.maxLife) {
           heartsRef.current.splice(i, 1);
           continue;
@@ -693,10 +693,10 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
         const alpha = progress < 0.15 ? (progress / 0.15) * 0.82 : (1 - progress) * 0.82;
         const [hr, hg, hb] = hexToRgb(ht.color);
         const hSize = ht.size * (0.9 + progress * 0.28);
-        ctx.fillStyle = `rgba(${hr}, ${hg}, ${hb}, ${alpha * 0.24})`;
+        ctx.fillStyle = `rgba(${hr}, ${hg}, ${hb}, ${(alpha * 0.24).toFixed(3)})`;
         drawHeartPath(ctx, ht.x, ht.y - hSize * 0.65, hSize * 1.32);
         ctx.fill();
-        ctx.fillStyle = `rgba(${hr}, ${hg}, ${hb}, ${alpha})`;
+        ctx.fillStyle = `rgba(${hr}, ${hg}, ${hb}, ${alpha.toFixed(3)})`;
         drawHeartPath(ctx, ht.x, ht.y - hSize / 2, hSize);
         ctx.fill();
       }
@@ -707,11 +707,11 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
 
       for (const herd of herds) {
         if (herd.cooldown > 0) {
-          herd.cooldown -= 1;
+          herd.cooldown -= dt;
           continue;
         }
 
-        const speedBoost = 1 + (isPlayingRef.current ? energy.overall * 0.3 : 0);
+        const speedBoost = (1.15 + (isPlayingRef.current ? energy.overall * 0.3 : 0)) * dt;
         herd.progress += herd.direction * herd.speed * speedBoost;
         herd.stridePhase += herd.strideSpeed * speedBoost;
 
@@ -803,7 +803,7 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
           }
 
           const key = `${herd.id}-${mIdx}`;
-          footCooldowns[key] = (footCooldowns[key] || 0) - 1;
+          footCooldowns[key] = (footCooldowns[key] || 0) - dt;
 
           if (plantedFeet.length > 0 && footCooldowns[key] <= 0) {
             const foot = plantedFeet[0];
@@ -850,9 +850,9 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
       // Hanging Aalamaram / Banyan boughs (kilai) & baby monkeys with organic random motions
       for (let i = 0; i < perchImpulses.length; i++) {
         // Gentle damped spring physics when monkeys push off or land on a hanging vine
-        perchVelocities[i] += -perchImpulses[i] * 0.06;
-        perchVelocities[i] *= 0.92;
-        perchImpulses[i] += perchVelocities[i];
+        perchVelocities[i] += -perchImpulses[i] * 0.06 * dt;
+        perchVelocities[i] *= Math.pow(0.92, dt);
+        perchImpulses[i] += perchVelocities[i] * dt;
       }
 
       const branchAlpha = isPlayingRef.current ? 0.56 + energy.overall * 0.14 : 0.45;
@@ -860,7 +860,7 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
       const monkeyScaleBase = width < 640 ? 0.78 : 1.0;
 
       for (const mk of monkeys) {
-        mk.idlePhase += mk.idleSpeed;
+        mk.idlePhase += mk.idleSpeed * dt;
         const pFrom = perches[mk.fromPerch] || perches[0];
         const pTo = perches[mk.toPerch] || perches[1];
 
@@ -870,7 +870,7 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
 
         if (mk.isJumping) {
           dir = pTo.x >= pFrom.x ? 1 : -1;
-          mk.jumpProgress += mk.jumpSpeed;
+          mk.jumpProgress += mk.jumpSpeed * dt;
 
           if (mk.jumpProgress >= 1) {
             mk.isJumping = false;
@@ -918,9 +918,9 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
             my = linearY - Math.sin(p * Math.PI) * mk.arcHeight;
           }
         } else {
-          mk.waitFrames -= 1;
+          mk.waitFrames -= dt;
           // Occasionally glance the other way calmly while resting
-          if (mk.waitFrames === 140 && Math.random() > 0.45) {
+          if (mk.waitFrames > 138 && mk.waitFrames <= 140 && Math.random() > 0.45) {
             mk.facing = mk.facing === 1 ? -1 : 1;
           }
           if (mk.waitFrames <= 0) {
@@ -973,11 +973,11 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
         );
       }
 
-      // Heart-shaped footsteps left behind by running deer & elephants
+      // Heart-shaped footsteps left behind by running animals
       for (let i = footstepHeartsRef.current.length - 1; i >= 0; i--) {
         const fh = footstepHeartsRef.current[i];
-        fh.life += 1;
-        fh.y += fh.vy;
+        fh.life += 1.15 * dt;
+        fh.y += fh.vy * 1.15 * dt;
         if (fh.life >= fh.maxLife) {
           footstepHeartsRef.current.splice(i, 1);
           continue;
@@ -986,10 +986,10 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
         const alpha = p < 0.12 ? (p / 0.12) * 0.85 : (1 - p) * 0.85;
         const [fhr, fhg, fhb] = hexToRgb(fh.color);
         const fhSize = fh.size * (0.9 + p * 0.25);
-        ctx.fillStyle = `rgba(${fhr}, ${fhg}, ${fhb}, ${alpha * 0.22})`;
+        ctx.fillStyle = `rgba(${fhr}, ${fhg}, ${fhb}, ${(alpha * 0.22).toFixed(3)})`;
         drawHeartPath(ctx, fh.x, fh.y - fhSize * 0.65, fhSize * 1.35);
         ctx.fill();
-        ctx.fillStyle = `rgba(${fhr}, ${fhg}, ${fhb}, ${alpha})`;
+        ctx.fillStyle = `rgba(${fhr}, ${fhg}, ${fhb}, ${alpha.toFixed(3)})`;
         drawHeartPath(ctx, fh.x, fh.y - fhSize / 2, fhSize);
         ctx.fill();
       }
@@ -1002,47 +1002,47 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
         const alpha = 0.32 + pulse * 0.48 + energy.overall * 0.2;
         const [phr, phg, phb] = hexToRgb(ph.color);
         const phSize = ph.size * (0.9 + pulse * 0.16);
-        ctx.fillStyle = `rgba(${phr}, ${phg}, ${phb}, ${Math.min(0.3, alpha * 0.28)})`;
+        ctx.fillStyle = `rgba(${phr}, ${phg}, ${phb}, ${Math.min(0.3, alpha * 0.28).toFixed(3)})`;
         drawHeartPath(ctx, px, py - phSize * 0.72, phSize * 1.45);
         ctx.fill();
-        ctx.fillStyle = `rgba(${phr}, ${phg}, ${phb}, ${Math.min(0.95, alpha)})`;
+        ctx.fillStyle = `rgba(${phr}, ${phg}, ${phb}, ${Math.min(0.95, alpha).toFixed(3)})`;
         drawHeartPath(ctx, px, py - phSize / 2, phSize);
         ctx.fill();
       }
 
-      // Expanding glowing heart-shaped pulse outlines (replaces circular waves!)
+      // Expanding glowing heart-shaped pulse outlines
       for (let i = heartWavesRef.current.length - 1; i >= 0; i--) {
         const hw = heartWavesRef.current[i];
-        hw.size += 2.3;
-        hw.alpha *= 0.935;
+        hw.size += 2.7 * dt;
+        hw.alpha *= Math.pow(0.925, dt);
         if (hw.alpha < 0.025) {
           heartWavesRef.current.splice(i, 1);
           continue;
         }
         const [hwr, hwg, hwb] = hexToRgb(hw.color);
-        ctx.strokeStyle = `rgba(${hwr}, ${hwg}, ${hwb}, ${hw.alpha})`;
+        ctx.strokeStyle = `rgba(${hwr}, ${hwg}, ${hwb}, ${hw.alpha.toFixed(3)})`;
         ctx.lineWidth = 1.4;
         drawHeartPath(ctx, hw.x, hw.y - hw.size / 2, hw.size);
         ctx.stroke();
       }
 
       // Whispered cursive words rising from her taps
-      for (let i = whispersRef.current.length - 1; i >= 0; i--) {
-        const w = whispersRef.current[i];
-        w.life += 1;
-        w.y -= 0.72;
-        if (w.life >= w.maxLife) {
-          whispersRef.current.splice(i, 1);
-          continue;
-        }
-        const p = w.life / w.maxLife;
-        const alpha = p < 0.2 ? (p / 0.2) * 0.9 : (1 - p) * 0.9;
-        ctx.save();
+      if (whispersRef.current.length > 0) {
         ctx.font = '600 17px "Noto Sans Tamil", Caveat, cursive';
         ctx.textAlign = 'center';
-        ctx.fillStyle = `rgba(252, 227, 236, ${alpha})`;
-        ctx.fillText(w.text, w.x, w.y);
-        ctx.restore();
+        for (let i = whispersRef.current.length - 1; i >= 0; i--) {
+          const w = whispersRef.current[i];
+          w.life += 1.2 * dt;
+          w.y -= 0.85 * dt;
+          if (w.life >= w.maxLife) {
+            whispersRef.current.splice(i, 1);
+            continue;
+          }
+          const p = w.life / w.maxLife;
+          const alpha = p < 0.2 ? (p / 0.2) * 0.9 : (1 - p) * 0.9;
+          ctx.fillStyle = `rgba(252, 227, 236, ${alpha.toFixed(3)})`;
+          ctx.fillText(w.text, w.x, w.y);
+        }
       }
 
       rafId = requestAnimationFrame(render);

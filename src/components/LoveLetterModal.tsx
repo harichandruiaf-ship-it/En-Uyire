@@ -34,7 +34,7 @@ const QUICK_REPLIES = [
   'Always your பைத்தியம் ♥',
 ];
 
-export const LoveLetterModal: React.FC<LoveLetterModalProps> = ({
+export const LoveLetterModal: React.FC<LoveLetterModalProps> = React.memo(({
   open,
   config,
   heartsGiven,
@@ -170,16 +170,17 @@ export const LoveLetterModal: React.FC<LoveLetterModalProps> = ({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-40 flex items-end justify-center bg-[#090510]/85 p-0 backdrop-blur-md sm:items-center sm:p-4"
+          transition={{ duration: 0.22 }}
+          className="fixed inset-0 z-40 flex items-end justify-center bg-[#090510]/88 p-0 backdrop-blur-sm sm:items-center sm:p-4"
           onClick={onClose}
         >
           <motion.div
-            initial={{ opacity: 0, y: 54, scale: 0.98 }}
+            initial={{ opacity: 0, y: 36, scale: 0.99 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 40, scale: 0.98 }}
-            transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+            exit={{ opacity: 0, y: 28, scale: 0.99 }}
+            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
             onClick={(e) => e.stopPropagation()}
-            className="no-scrollbar relative max-h-[93dvh] w-full max-w-2xl overflow-y-auto rounded-t-[2.1rem] border border-[#f4a9ba]/32 bg-gradient-to-b from-[#20132b] via-[#150e21] to-[#0e0917] px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-20px_80px_rgba(0,0,0,0.88)] sm:max-h-[89dvh] sm:rounded-3xl sm:p-10"
+            className="no-scrollbar overscroll-contain relative max-h-[93dvh] w-full max-w-2xl overflow-y-auto rounded-t-[2.1rem] border border-[#f4a9ba]/32 bg-gradient-to-b from-[#20132b] via-[#150e21] to-[#0e0917] px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-20px_80px_rgba(0,0,0,0.88)] will-change-transform sm:max-h-[89dvh] sm:rounded-3xl sm:p-10"
           >
             {/* Mobile sheet handle */}
             <div className="mx-auto mb-3 h-1 w-11 rounded-full bg-[#f4a9ba]/30 sm:hidden" />
@@ -510,4 +511,4 @@ export const LoveLetterModal: React.FC<LoveLetterModalProps> = ({
       )}
     </AnimatePresence>
   );
-};
+});

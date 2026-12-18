@@ -60,10 +60,10 @@ const SONG_STAGES: { id: ActId; label: string; time: number }[] = [
   { id: 'vow', label: 'Forever', time: 154.5 },
 ];
 
-const AudioSpectrumBars: React.FC<{
+const AudioSpectrumBars = React.memo<{
   energyRef: React.MutableRefObject<AudioEnergy>;
   isPlaying: boolean;
-}> = ({ energyRef, isPlaying }) => {
+}>(({ energyRef, isPlaying }) => {
   const barRefs = useRef<(HTMLSpanElement | null)[]>([]);
 
   useEffect(() => {
@@ -78,11 +78,11 @@ const AudioSpectrumBars: React.FC<{
         const distFromCenter = Math.abs(i - (barCount - 1) / 2) / ((barCount - 1) / 2);
         const bandIdx = Math.min(bands.length - 1, Math.floor(distFromCenter * 14));
         const energy = isPlaying ? bands[bandIdx] ?? overall : 0;
-        const height = isPlaying
-          ? Math.max(3, Math.min(22, 3 + energy * 20 * (1.15 - distFromCenter * 0.4)))
-          : 3;
-        el.style.height = `${height}px`;
-        el.style.opacity = isPlaying ? `${0.38 + energy * 0.56}` : '0.22';
+        const scale = isPlaying
+          ? Math.max(0.14, Math.min(1, 0.14 + energy * 0.92 * (1.15 - distFromCenter * 0.4)))
+          : 0.14;
+        el.style.transform = `scaleY(${scale.toFixed(3)})`;
+        el.style.opacity = isPlaying ? `${(0.38 + energy * 0.56).toFixed(2)}` : '0.22';
       }
       rafId = requestAnimationFrame(update);
     };
@@ -99,13 +99,13 @@ const AudioSpectrumBars: React.FC<{
           ref={(el) => {
             barRefs.current[i] = el;
           }}
-          className="w-[2.5px] rounded-full bg-gradient-to-t from-[#f4a9ba] via-[#e8b86d] to-[#fce3ec] transition-[opacity] duration-150"
-          style={{ height: '3px', opacity: 0.22 }}
+          className="h-[22px] w-[2.5px] origin-bottom rounded-full bg-gradient-to-t from-[#f4a9ba] via-[#e8b86d] to-[#fce3ec] will-change-transform"
+          style={{ transform: 'scaleY(0.14)', opacity: 0.22 }}
         />
       ))}
     </div>
   );
-};
+});
 
 export const LyricStage: React.FC<LyricStageProps> = ({
   config,
@@ -172,7 +172,7 @@ export const LyricStage: React.FC<LyricStageProps> = ({
     <div className="relative z-20 flex min-h-dvh w-full flex-col justify-between overflow-x-hidden px-4 pb-[max(0.95rem,env(safe-area-inset-bottom))] pt-[max(0.9rem,env(safe-area-inset-top))] sm:px-8 sm:pb-8 sm:pt-7">
       {/* Dynamic Ambient Lighting */}
       <div
-        className="pointer-events-none fixed inset-0 -z-10 transition-all duration-1000"
+        className="pointer-events-none fixed inset-0 -z-10"
         style={{
           background: `radial-gradient(circle at 50% 38%, ${actMeta.primaryGlow} 0%, transparent 58%), radial-gradient(circle at 75% 75%, ${actMeta.secondaryGlow} 0%, transparent 62%)`,
         }}
@@ -237,11 +237,11 @@ export const LyricStage: React.FC<LyricStageProps> = ({
         {(activeCue.isInstrumental || act === 'chorus' || act === 'vow') && (
           <motion.div
             animate={{
-              scale: isPlaying ? [1, 1.14, 1] : 1,
-              opacity: isPlaying ? [0.26, 0.54, 0.26] : 0.2,
+              scale: isPlaying ? [1, 1.12, 1] : 1,
+              opacity: isPlaying ? [0.24, 0.48, 0.24] : 0.18,
             }}
-            transition={{ duration: 3.2, repeat: Infinity, ease: 'easeInOut' }}
-            className="pointer-events-none absolute h-60 w-60 rounded-full border border-[#f4a9ba]/28 bg-gradient-to-br from-[#f4a9ba]/14 to-[#f7d794]/10 blur-[2px] sm:h-80 sm:w-80"
+            transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
+            className="pointer-events-none absolute h-60 w-60 rounded-full border border-[#f4a9ba]/28 bg-gradient-to-br from-[#f4a9ba]/14 to-[#f7d794]/10 will-change-transform sm:h-80 sm:w-80"
           />
         )}
 
@@ -267,10 +267,10 @@ export const LyricStage: React.FC<LyricStageProps> = ({
             {prevCue && (
               <motion.p
                 key={`prev-${prevCue.id}`}
-                initial={{ opacity: 0, y: 10 }}
+                initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 0.34, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.45 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
                 className="font-editorial line-clamp-2 text-[13px] italic text-[#f5efe6] sm:text-base"
               >
                 {getSecondaryCueText(prevCue)}
@@ -284,11 +284,11 @@ export const LyricStage: React.FC<LyricStageProps> = ({
           <AnimatePresence mode="wait">
             <motion.div
               key={activeCue.id}
-              initial={{ opacity: 0, y: 16, scale: 0.97, filter: 'blur(4px)' }}
-              animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
-              exit={{ opacity: 0, y: -16, scale: 0.97, filter: 'blur(4px)' }}
-              transition={{ duration: 0.48, ease: [0.22, 1, 0.36, 1] }}
-              className="w-full max-w-3xl px-1"
+              initial={{ opacity: 0, y: 12, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -12, scale: 0.98 }}
+              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+              className="w-full max-w-3xl px-1 will-change-transform"
             >
               {activeCue.isInstrumental ? (
                 <div className="mx-auto flex max-w-md flex-col items-center">
@@ -384,10 +384,10 @@ export const LyricStage: React.FC<LyricStageProps> = ({
             {nextCue && (
               <motion.p
                 key={`next-${nextCue.id}`}
-                initial={{ opacity: 0, y: 8 }}
+                initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 0.28, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.45 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
                 className="font-editorial line-clamp-2 text-[13px] text-[#f5efe6] sm:text-base"
               >
                 {getSecondaryCueText(nextCue)}
@@ -402,11 +402,11 @@ export const LyricStage: React.FC<LyricStageProps> = ({
             {activeCue.memoryNote ? (
               <motion.div
                 key={activeCue.id + '-mem'}
-                initial={{ opacity: 0, y: 12, scale: 0.96 }}
+                initial={{ opacity: 0, y: 10, scale: 0.97 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -10, scale: 0.96 }}
-                transition={{ duration: 0.45 }}
-                className="relative w-full max-w-[20.5rem] rounded-2xl border border-[#f4a9ba]/32 bg-gradient-to-br from-[#23152e]/85 to-[#160f23]/88 px-4 py-2.5 text-left shadow-[0_14px_34px_rgba(0,0,0,0.45)] backdrop-blur-lg sm:max-w-sm sm:px-5 sm:py-3"
+                exit={{ opacity: 0, y: -8, scale: 0.97 }}
+                transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+                className="relative w-full max-w-[20.5rem] rounded-2xl border border-[#f4a9ba]/32 bg-gradient-to-br from-[#23152e]/88 to-[#160f23]/92 px-4 py-2.5 text-left shadow-[0_14px_34px_rgba(0,0,0,0.45)] backdrop-blur-sm sm:max-w-sm sm:px-5 sm:py-3"
               >
                 <div className="flex items-center gap-1.5">
                   <Heart className="h-3 w-3 fill-[#f4a9ba] text-[#f4a9ba]" />
@@ -449,7 +449,7 @@ export const LyricStage: React.FC<LyricStageProps> = ({
           <AudioSpectrumBars energyRef={energyRef} isPlaying={isPlaying} />
         </div>
 
-        <div className="rounded-[1.6rem] border border-[#f4a9ba]/16 bg-[#140d21]/72 px-4 pb-3 pt-2.5 shadow-[0_18px_46px_rgba(0,0,0,0.58)] backdrop-blur-2xl sm:px-5">
+        <div className="rounded-[1.6rem] border border-[#f4a9ba]/16 bg-[#140d21]/80 px-4 pb-3 pt-2.5 shadow-[0_18px_46px_rgba(0,0,0,0.58)] backdrop-blur-md sm:px-5">
           {/* Aligned 6-Stage Romantic Story Arc Strip */}
           <div className="relative mb-2 flex items-center justify-between px-1">
             <div
