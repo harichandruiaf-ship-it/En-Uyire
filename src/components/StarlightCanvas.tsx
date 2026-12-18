@@ -109,6 +109,21 @@ interface FootstepHeart {
   color: string;
 }
 
+interface GrandHeartEffect {
+  x: number;
+  y: number;
+  life: number;
+  maxLife: number;
+  vowText: string;
+}
+
+const GRAND_HEART_VOWS = [
+  'My Heart Beats For You ♥',
+  'En Uyire · Lakshu ♥',
+  'Love You, தங்கம் ♥',
+  'Every Beat Is Yours ♥',
+];
+
 const TAP_WHISPERS = [
   'Thanga kutti ♥',
   'for you forever ♥',
@@ -185,6 +200,21 @@ function drawHeartPath(ctx: CanvasRenderingContext2D, x: number, y: number, size
   ctx.closePath();
 }
 
+function drawFourPointStar(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r: number
+) {
+  ctx.beginPath();
+  ctx.moveTo(x, y - r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.quadraticCurveTo(x, y, x, y + r);
+  ctx.quadraticCurveTo(x, y, x - r, y);
+  ctx.quadraticCurveTo(x, y, x, y - r);
+  ctx.closePath();
+}
+
 export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
   act,
   isPlaying,
@@ -201,6 +231,8 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
   const placedHeartsRef = useRef<PlacedHeartStar[]>([]);
   const whispersRef = useRef<FloatingWhisper[]>([]);
   const footstepHeartsRef = useRef<FootstepHeart[]>([]);
+  const grandHeartsRef = useRef<GrandHeartEffect[]>([]);
+  const grandVowIdxRef = useRef(0);
   const whisperDeckRef = useRef<number[]>(createShuffledIndices(TAP_WHISPERS.length));
   const lastWhisperIdxRef = useRef<number | undefined>(undefined);
 
@@ -272,9 +304,61 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
     }
   };
 
+  const spawnGrandCenterHeart = () => {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const cx = w / 2;
+    const cy = h * 0.47;
+    const vowText = GRAND_HEART_VOWS[grandVowIdxRef.current % GRAND_HEART_VOWS.length];
+    grandVowIdxRef.current += 1;
+
+    grandHeartsRef.current.push({
+      x: cx,
+      y: cy,
+      life: 0,
+      maxLife: 112,
+      vowText,
+    });
+    if (grandHeartsRef.current.length > 3) {
+      grandHeartsRef.current.shift();
+    }
+
+    // Swirling spiral sparks & rising mini-hearts around the grand center bloom
+    const numSpiral = 28;
+    for (let i = 0; i < numSpiral; i++) {
+      const angle = (i / numSpiral) * Math.PI * 2;
+      const speed = 1.6 + (i % 3) * 0.65;
+      sparksRef.current.push({
+        x: cx + Math.cos(angle) * 26,
+        y: cy + Math.sin(angle) * 26,
+        vx: Math.cos(angle + 0.45) * speed,
+        vy: Math.sin(angle + 0.45) * speed - 0.35,
+        life: 0,
+        maxLife: 62 + Math.random() * 26,
+        size: 1.8 + Math.random() * 1.8,
+        color: i % 2 === 0 ? '#F7D794' : '#F4A9BA',
+      });
+    }
+
+    for (let i = 0; i < 10; i++) {
+      const angle = (i / 10) * Math.PI * 2;
+      heartsRef.current.push({
+        x: cx + Math.cos(angle) * 48,
+        y: cy + Math.sin(angle) * 32,
+        vx: Math.cos(angle) * 0.55,
+        vy: -1.1 - Math.random() * 1.1,
+        size: 11 + Math.random() * 9,
+        life: 0,
+        maxLife: 92 + Math.random() * 28,
+        swayPhase: Math.random() * Math.PI * 2,
+        color: i % 2 === 0 ? '#F7D794' : '#F4A9BA',
+      });
+    }
+  };
+
   useEffect(() => {
     if (heartBurstSignal === 0) return;
-    spawnHeartbeatAt(window.innerWidth / 2, window.innerHeight / 2, true);
+    spawnGrandCenterHeart();
   }, [heartBurstSignal]);
 
   useEffect(() => {
@@ -1019,6 +1103,125 @@ export const StarlightCanvas: React.FC<StarlightCanvasProps> = ({
         ctx.shadowBlur = 8;
         drawHeartPath(ctx, hw.x, hw.y - hw.size / 2, hw.size);
         ctx.stroke();
+        ctx.restore();
+      }
+
+      // Grand Center Heart Bloom (triggers every 3rd click + special moments)
+      for (let i = grandHeartsRef.current.length - 1; i >= 0; i--) {
+        const gh = grandHeartsRef.current[i];
+        gh.life += 1;
+        if (gh.life >= gh.maxLife) {
+          grandHeartsRef.current.splice(i, 1);
+          continue;
+        }
+        const p = gh.life / gh.maxLife;
+
+        // Genuine double "lub-dub" cardiac pulse envelope
+        let beatScale = 1;
+        if (p < 0.14) {
+          beatScale = 0.35 + (p / 0.14) * 0.82; // 1st beat up
+        } else if (p < 0.24) {
+          beatScale = 1.17 - ((p - 0.14) / 0.1) * 0.22; // dip
+        } else if (p < 0.38) {
+          beatScale = 0.95 + ((p - 0.24) / 0.14) * 0.35; // 2nd stronger beat
+        } else {
+          beatScale = 1.3 + (p - 0.38) * 0.28; // gentle bloom outward
+        }
+
+        const fade = p < 0.12 ? p / 0.12 : p > 0.65 ? Math.max(0, (1 - p) / 0.35) : 1;
+        const baseHeartSize = (width < 640 ? 112 : 148) * beatScale;
+
+        // 1. Soft wide rose-gold radial halo behind the grand heart
+        const haloRadius = baseHeartSize * 1.45;
+        const halo = ctx.createRadialGradient(gh.x, gh.y, 10, gh.x, gh.y, haloRadius);
+        halo.addColorStop(0, `rgba(244, 169, 186, ${0.34 * fade})`);
+        halo.addColorStop(0.5, `rgba(247, 215, 148, ${0.14 * fade})`);
+        halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(gh.x, gh.y, haloRadius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 2. Triple staggered concentric expanding heart rings
+        const ringDelays = [0, 0.12, 0.24];
+        const ringColors = [
+          [247, 215, 148],
+          [244, 169, 186],
+          [224, 195, 252],
+        ];
+        for (let rIdx = 0; rIdx < ringDelays.length; rIdx++) {
+          const rp = p - ringDelays[rIdx];
+          if (rp > 0 && rp < 0.85) {
+            const rAlpha = (1 - rp / 0.85) * 0.68;
+            const rSize = (width < 640 ? 74 : 96) + rp * (width < 640 ? 185 : 240);
+            const [rr, rg, rb] = ringColors[rIdx];
+            ctx.save();
+            ctx.strokeStyle = `rgba(${rr}, ${rg}, ${rb}, ${rAlpha})`;
+            ctx.lineWidth = 2.1 - rp * 1.2;
+            ctx.shadowColor = `rgba(${rr}, ${rg}, ${rb}, 0.55)`;
+            ctx.shadowBlur = 12;
+            drawHeartPath(ctx, gh.x, gh.y - rSize / 2, rSize);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
+        // 3. Central luminous filled rose-gold heart with pearl rim
+        ctx.save();
+        const heartGrad = ctx.createLinearGradient(
+          gh.x - baseHeartSize * 0.5,
+          gh.y - baseHeartSize * 0.5,
+          gh.x + baseHeartSize * 0.5,
+          gh.y + baseHeartSize * 0.5
+        );
+        heartGrad.addColorStop(0, `rgba(244, 169, 186, ${0.42 * fade})`);
+        heartGrad.addColorStop(0.55, `rgba(232, 184, 109, ${0.32 * fade})`);
+        heartGrad.addColorStop(1, `rgba(252, 227, 236, ${0.38 * fade})`);
+        ctx.fillStyle = heartGrad;
+        ctx.strokeStyle = `rgba(255, 244, 248, ${0.75 * fade})`;
+        ctx.lineWidth = 2.0;
+        ctx.shadowColor = `rgba(244, 169, 186, ${0.75 * fade})`;
+        ctx.shadowBlur = 24;
+        drawHeartPath(ctx, gh.x, gh.y - baseHeartSize / 2, baseHeartSize);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        // 4. Orbiting 4-point diamond star glints around the grand heart curve
+        const glintScale = (baseHeartSize / 34) * 1.08;
+        for (let g = 0; g < 16; g++) {
+          const angle = (g / 16) * Math.PI * 2 + p * 1.4;
+          const hx = 16 * Math.pow(Math.sin(angle), 3);
+          const hy = -(
+            13 * Math.cos(angle) -
+            5 * Math.cos(2 * angle) -
+            2 * Math.cos(3 * angle) -
+            Math.cos(4 * angle)
+          );
+          const gx = gh.x + hx * glintScale;
+          const gy = gh.y + hy * glintScale;
+          const glintRadius = (g % 2 === 0 ? 5.5 : 3.6) * (0.7 + 0.5 * Math.sin(p * 12 + g));
+          ctx.save();
+          ctx.fillStyle =
+            g % 2 === 0
+              ? `rgba(255, 248, 238, ${0.9 * fade})`
+              : `rgba(247, 215, 148, ${0.88 * fade})`;
+          ctx.shadowColor = 'rgba(247, 215, 148, 0.8)';
+          ctx.shadowBlur = 10;
+          drawFourPointStar(ctx, gx, gy, glintRadius);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // 5. Glowing romantic vow shimmer inside the grand heart bloom
+        ctx.save();
+        ctx.font = `600 ${width < 640 ? 22 : 28}px "Noto Sans Tamil", Caveat, cursive`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = `rgba(255, 247, 250, ${0.96 * fade})`;
+        ctx.shadowColor = 'rgba(244, 169, 186, 0.85)';
+        ctx.shadowBlur = 14;
+        ctx.fillText(gh.vowText, gh.x, gh.y - 4);
         ctx.restore();
       }
 

@@ -196,8 +196,17 @@ export const LyricStage: React.FC<LyricStageProps> = ({
       <header className="mx-auto flex w-full max-w-5xl items-center justify-between gap-2.5">
         <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
           <motion.div
-            animate={isPlaying ? { scale: [1, 1.12, 1] } : { scale: 1 }}
-            transition={{ duration: 1.45, repeat: Infinity, ease: 'easeInOut' }}
+            animate={
+              isPlaying
+                ? { scale: [1, 1.2, 0.96, 1.14, 1] }
+                : { scale: 1 }
+            }
+            transition={{
+              duration: 1.5,
+              times: [0, 0.14, 0.26, 0.4, 1],
+              repeat: Infinity,
+              ease: 'easeInOut',
+            }}
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#f4a9ba]/40 bg-[#f4a9ba]/15 text-[#f4a9ba] shadow-[0_0_18px_rgba(244,169,186,0.28)]"
           >
             <Heart className="h-4 w-4 fill-[#f4a9ba] text-[#fce3ec]" />
